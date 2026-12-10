@@ -65,4 +65,68 @@ describe('sdk', () => {
     },
     60_000,
   );
+
+  test(
+    'camera follows the cursor while zoomed; fixed header does not drift on scroll',
+    async () => {
+      const server = serveStatic(site);
+      const browser = await chromium.launch();
+      try {
+        const page = await browser.newPage({ viewport: { width: 1000, height: 700 } });
+        await page.goto(server.url.href);
+        const s = await Stage.attach(page, { speed: 4 });
+        await s.zoom('[data-testid=primary-white]', { scale: 2.5 });
+        const before = await page.evaluate(() => document.body.style.transform);
+        await s.hover('.price'); // outside the zoomed view: camera pans instead of zooming out
+        expect(await page.evaluate(() => document.body.style.transform)).not.toBe(before);
+        expect(await page.evaluate(() => (window as any).__cue.zoomed())).toBe(true);
+        const box = (await page.locator('.price').boundingBox())!;
+        const pos = await page.evaluate(() => (window as any).__cue.cursorPos());
+        expect(pos.x).toBeCloseTo(box.x + box.width / 2, 0);
+        expect(pos.x).toBeLessThan(1000);
+
+        const header = async () => (await page.locator('header').boundingBox())!.y;
+        const y0 = await header();
+        await page.mouse.wheel(0, 300);
+        await page.waitForTimeout(150);
+        expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
+        expect(Math.abs((await header()) - y0)).toBeLessThan(1);
+        await s.zoomOut();
+      } finally {
+        await browser.close();
+        server.stop(true);
+      }
+    },
+    60_000,
+  );
+
+  test(
+    'cursor styles: macos switches to a hand over clickables, dot and custom render',
+    async () => {
+      const server = serveStatic(site);
+      const browser = await chromium.launch();
+      try {
+        for (const [cursor, check] of [
+          [{ style: 'macos' }, '.glyph:nth-child(2)'],
+          [{ style: 'dot', clickEffect: 'pulse' }, '.glyph.dot'],
+          [{ style: 'custom', src: 'data:image/svg+xml;base64,PHN2Zy8+' }, '.glyph img'],
+        ] as const) {
+          const ctx = await browser.newContext({ viewport: { width: 1000, height: 700 } });
+          const page = await ctx.newPage();
+          await page.goto(server.url.href);
+          const s = await Stage.attach(page, { speed: 6, cursor });
+          await s.click('[data-testid=save]');
+          const shadow = (sel: string) => page.evaluate((q) => document.querySelector('cue-overlay')!.shadowRoot!.querySelector(q) as HTMLElement | null, sel);
+          expect(await shadow(check)).not.toBeNull();
+          if (cursor.style === 'macos')
+            expect(await page.evaluate(() => (document.querySelector('cue-overlay')!.shadowRoot!.querySelectorAll('.glyph')[1] as HTMLElement).style.opacity)).toBe('1');
+          await ctx.close();
+        }
+      } finally {
+        await browser.close();
+        server.stop(true);
+      }
+    },
+    60_000,
+  );
 });
