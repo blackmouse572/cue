@@ -10,6 +10,9 @@ name: brand
 url: http://localhost:3000/account/brand   # opened before recording starts
 viewport: { width: 1440, height: 900 }
 # serve: ./dist                            # or serve a static dir; url/goto resolve against it
+# executablePath: ~/bin/chrome             # or channel: chrome — use an installed browser
+# initScript: |                            # runs in every page before the app (or { path: init.js })
+#   localStorage.setItem('cookie-consent', 'yes');
 # storageState: .auth/state.json           # reuse a logged-in session, or:
 login:                                     # runs first, NOT recorded; session carries over
   url: /login
@@ -41,6 +44,9 @@ steps:
 | `headed` | Show the browser window. |
 | `hq` | High quality: JPEG q95 frames encoded by ffmpeg to H.264 `.mp4`, CRF 14 (requires ffmpeg). |
 | `mp4` | Convert the `.webm` to `.mp4` with ffmpeg (requires ffmpeg). |
+| `executablePath` | Browser binary to launch instead of Playwright's Chromium (`~` and paths relative to the scenario file work). |
+| `channel` | Installed browser channel instead of Playwright's Chromium, e.g. `chrome`, `msedge`. |
+| `initScript` | JS run in every page before app scripts (login + recording): code string or `{ path: file.js }`. E.g. set localStorage, stub `Date`, hide banners. |
 | `storageState` | Playwright storageState JSON (cookies/localStorage) for authenticated pages. |
 | `login` | Steps run before recording (not recorded), e.g. `goto` + `fill` + `click`. Session carries over. |
 | `cursor` | `false` hides the ghost cursor; or `{ style, src, size, hotspot, color, clickEffect }`. |
@@ -48,9 +54,22 @@ steps:
 | `pacing` | Fine-tune timings in ms: `move`, `preClick`, `postClick`, `type`, `zoom`, `scroll`, `step`, `note`. |
 | `steps` (required) | Steps to perform, in order. See [Steps reference](/reference/steps). |
 
-`cue run` flags override the matching fields (`--out`, `--speed`, `--fps`, `--headed`, `--mp4`, `--hq`).
+`cue run` flags override the matching fields (`--out`, `--speed`, `--fps`, `--headed`, `--mp4`, `--hq`, `--executable-path`, `--channel`).
 
-Relative paths: `serve` is relative to the scenario file; `out` and `storageState` to the current directory.
+Relative paths: `serve`, `initScript.path` and `executablePath` are relative to the scenario file (`~` works); `out` and `storageState` to the current directory.
+
+## initScript
+
+Runs in every page (login and recording) before the app's own scripts, via Playwright `addInitScript`. Use it to put the app in a demo-ready state without a visible reload:
+
+```yaml
+initScript: |
+  localStorage.setItem('cookie-consent', 'yes');
+  document.documentElement.classList.add('reduce-motion');
+# or: initScript: { path: ./init.js }
+```
+
+In a `.ts` scenario it can also be a function (serialized, runs in the page). If the script throws, the run fails in the `setup` phase with `initScript threw: …`.
 
 ## cursor
 

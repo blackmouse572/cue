@@ -7,6 +7,8 @@ viewport: { width: 1440, height: 900 }
 # out: videos/{{name}}.webm         # default videos/<name>.webm
 # speed: 1                          # 2 = twice as fast
 # cursor: { style: macos, clickEffect: ripple }   # macos | pointer | dot | custom (+ src); false = none
+# initScript: localStorage.setItem('cookie-consent', 'yes')   # JS run before the app (or { path: init.js })
+# channel: chrome                  # use an installed browser (or executablePath: ~/path/to/chrome)
 # storageState: .auth/state.json    # reuse a logged-in session
 # login:                            # or log in first (not recorded)
 #   url: /login

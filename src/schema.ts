@@ -149,6 +149,9 @@ export const SCENARIO_SPECS = {
   speed: { kind: 'number', doc: 'Pacing multiplier: 2 = twice as fast, 0.5 = slower (default 1).' },
   fps: { kind: 'number', doc: 'Frames per second (default 60: motion is integrated per display frame).' },
   headed: { kind: 'boolean', doc: 'Show the browser window.' },
+  executablePath: { kind: 'string', doc: 'Browser binary to launch instead of Playwright\'s Chromium (~ and paths relative to the scenario file work).' },
+  channel: { kind: 'string', doc: 'Installed browser channel instead of Playwright\'s Chromium, e.g. chrome, msedge.' },
+  initScript: { kind: 'initScript', doc: 'JS run in every page before app scripts (login + recording): code string or { path: file.js }. E.g. set localStorage, stub Date, hide banners.' },
   hq: { kind: 'boolean', doc: 'High quality: JPEG q95 frames encoded by ffmpeg to H.264 .mp4, CRF 14 (requires ffmpeg).' },
   mp4: { kind: 'boolean', doc: 'Convert the .webm to .mp4 with ffmpeg (requires ffmpeg).' },
   storageState: { kind: 'string', doc: 'Playwright storageState JSON (cookies/localStorage) for authenticated pages.' },
@@ -234,6 +237,11 @@ export type CursorOptions = {
   -readonly [K in keyof typeof CURSOR_SPECS]?: (typeof CURSOR_SPECS)[K]['kind'] extends 'point' ? [number, number] : FieldType<(typeof CURSOR_SPECS)[K]['kind']>;
 };
 
+/** `initScript:` file form; path is relative to the scenario file. */
+export interface InitScriptFile {
+  path: string;
+}
+
 export interface LoginBlock {
   /** Optional start URL for the login steps (default: scenario url). */
   url?: string;
@@ -246,6 +254,8 @@ type ScenarioKind<K> = K extends 'viewport'
     ? boolean | CursorOptions
   : K extends 'login'
     ? LoginBlock
+  : K extends 'initScript'
+    ? string | InitScriptFile
     : K extends 'pacing'
       ? Partial<Pacing>
       : K extends 'steps'
@@ -467,6 +477,12 @@ export function validateScenario(raw: unknown, opts: { requireSteps?: boolean } 
           if (err) issues.push({ path: `cursor.${ck}`, message: `${ck} ${err}` });
         }
         if (v.style === 'custom' && typeof v.src !== 'string') issues.push({ path: 'cursor.src', message: 'style custom needs src (an .svg/.png path or data: URL)' });
+        break;
+      case 'initScript':
+        // Functions only come from .ts scenarios / the SDK.
+        if (typeof v === 'string' || typeof v === 'function') break;
+        if (!isObj(v) || typeof v.path !== 'string' || Object.keys(v).length !== 1)
+          issues.push({ path: k, message: 'initScript must be JavaScript code (a string) or { path: <file.js> }' });
         break;
       case 'login':
         if (!isObj(v)) issues.push({ path: k, message: 'login must be a mapping with `steps` (and optional `url`)' });
