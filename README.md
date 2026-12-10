@@ -20,6 +20,17 @@ bunx cue --help
 No build step: the `cue` bin is `src/cli.ts`, run by Bun directly (`cue --help` starts in ~20 ms).
 Optional standalone binary: `bun run compile` → `dist/cue` (~90 MB, uses the browsers in `~/Library/Caches/ms-playwright`).
 
+## Agent skill
+
+`skills/cue/` is an agent skill (Claude Code, Codex, Cursor, …) that teaches a coding agent to record evidence, before/after, demo and bug-repro videos with `cue`. Install it with the [`skills`](https://github.com/vercel-labs/skills) CLI:
+
+```sh
+npx skills add blackmouse572/cue                        # this project, pick agents interactively
+npx skills add blackmouse572/cue -g -a claude-code -y   # global, one agent, no prompts
+```
+
+The skill expects the `cue` CLI on `PATH` (see Install above); agents also read [docs/AGENTS.md](docs/AGENTS.md).
+
 ## CLI
 
 ```sh
