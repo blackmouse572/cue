@@ -72,7 +72,7 @@ cue run brand.yml --speed 2 --headed    # quick dry run, browser visible
 cue run brand.yml -o videos/brand.mp4   # .mp4 implies --mp4 (needs ffmpeg)
 ```
 
-stdout is the absolute video path. Exit `1` means a step (or phase, e.g. a `.ts` `run()`) failed: the message names it and `<out>.failed.webm` keeps what was recorded.
+stdout is the absolute video path, then one line per [`screenshot`](/reference/steps#screenshot) PNG (`cue run brand.yml --no-video` for PNGs only). Exit `1` means a step (or phase, e.g. a `.ts` `run()`) failed: the message names it and `<out>.failed.webm` keeps what was recorded.
 
 ## Try the bundled example
 

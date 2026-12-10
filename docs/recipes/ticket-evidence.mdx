@@ -12,8 +12,9 @@ description: Show a reviewer that the acceptance criterion is met, in one short 
    - the action that matters → `note`
    - `zoomOut` if the result is page-wide
    - `highlight` the result + `note` + `cursor: false` + `hold: 2000`
+   - `screenshot` of that moment (a still renders inline in the ticket)
    - `caption: null`
-5. Use `--mp4` when attaching to a ticket tracker, PR or chat.
+5. Use `--mp4` when attaching to a ticket tracker, PR or chat. stdout lists the video, then the PNGs. See [Screenshots](/recipes/screenshots).
 
 ```yaml PROJ-123-long-name-wrap.yml
 name: PROJ-123-long-name-wrap
@@ -26,6 +27,7 @@ steps:
     note: Wraps to 2 lines, stays inside the card
     cursor: false
     hold: 2000
+  - screenshot: wrapped
   - caption: null
 ```
 

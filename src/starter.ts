@@ -30,6 +30,9 @@ steps:
   - highlight: .result
     note: The result updates instantly
     hold: 2000                      # ms to stay on this step
+  - screenshot: result              # PNG next to the video: videos/<name>-result.png
+  # - screenshot: clean             # overlays: false = no cursor/notes/caption; or selector / fullPage: true
+  #   overlays: false
   - zoomOut
   # - hover: .menu
   # - press: Enter

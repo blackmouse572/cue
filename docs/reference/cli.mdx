@@ -5,7 +5,7 @@ description: cue run, init, validate and steps.
 
 ```text
 cue setup [--check]                               Install/check requirements (Chromium, ffmpeg)
-cue run <file.yml|file.json|file.ts> [options]   Record a scenario
+cue run <file.yml|file.json|file.ts> [options]   Record a scenario (video + screenshots)
 cue init [name] [--force]                         Write a commented starter scenario (<name>.yml)
 cue validate <file.yml|file.json>                 Check a scenario without recording
 cue steps                                         List steps, options and scenario fields
@@ -15,11 +15,13 @@ Run `cue <command> --help` for command options.
 
 ## cue run
 
-Records the scenario in Chromium and prints the output video path.
+Records the scenario in Chromium and prints the output paths: the video first, then one line per [`screenshot`](/reference/steps#screenshot) PNG.
 
 | Option | Description |
 | --- | --- |
 | `-o, --out <path>` | Output file (default `videos/<name>.webm`; `.mp4` implies `--mp4`) |
+| `--no-video` | Screenshots only: nothing is recorded (no ffmpeg needed), default speed 4 |
+| `--shots-dir <dir>` | Screenshot directory (default: next to the video, e.g. `videos/`) |
 | `--headed` | Show the browser window |
 | `--speed <n>` | Pacing multiplier (2 = twice as fast) |
 | `--fps <n>` | Frames per second (default 60) |
@@ -32,14 +34,21 @@ Records the scenario in Chromium and prints the output video path.
 
 Flags override the scenario's fields.
 
-Video is encoded by Playwright's ffmpeg (installed by `cue setup`). When it is missing, cue pipes frames into the system ffmpeg (`PATH` or `FFMPEG_PATH`); with neither, `cue run` fails before launching the browser.
+Frames are piped into Playwright's ffmpeg (installed by `cue setup`), or the system ffmpeg (`PATH` or `FFMPEG_PATH`) when it is missing; with neither, `cue run` fails before launching the browser. `--no-video` needs no ffmpeg.
+
+```sh
+cue run flow.yml
+# /abs/videos/flow.webm          ← line 1: the video (as before)
+# /abs/videos/flow-saved.png     ← then one line per screenshot, in step order
+cue run flow.yml --no-video --shots-dir shots   # PNGs only, a few times faster
+```
 
 Exit codes:
 
 | Code | Meaning |
 | --- | --- |
-| `0` | OK. stdout is the absolute video path. |
-| `1` | Recording failed. The message names the step or phase (`launch`, `login`, `setup`, `run`, `encode`); `<out>.failed.webm` keeps what was recorded (plus `.failed.mp4` with `--mp4`). |
+| `0` | OK. stdout: the absolute video path (unless `--no-video`), then one PNG path per line. |
+| `1` | Recording failed. The message names the step or phase (`launch`, `login`, `setup`, `run`, `encode`); `<out>.failed.webm` keeps what was recorded (plus `.failed.mp4` with `--mp4`). Screenshots taken so far are kept and the failing moment is saved as `<name>-failed.png`; their paths follow on stderr (`  screenshot: …`). |
 | `2` | Usage error or invalid scenario. |
 
 ## cue setup

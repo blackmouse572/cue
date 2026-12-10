@@ -7,8 +7,9 @@ description: Show a bug happening, deterministically.
 2. Name it `<ticket>-repro-<slug>`.
 3. Captions: `"Steps: …"` while acting, then `"Expected: …"` and `"Actual: …"` at the result.
 4. `highlight` the wrong result with a `note` stating actual vs expected.
-5. If the bug is intermittent, a step may time out: exit `1` still leaves `<out>.failed.webm`.
-6. Optionally `waitFor` the broken state, so the run fails once the bug is gone. The same scenario then becomes the "before" of a [before/after](/recipes/before-after).
+5. `screenshot` the broken result (after the `highlight`) for an inline still in the bug report.
+6. If the bug is intermittent, a step may time out: exit `1` still leaves `<out>.failed.webm`, the shots taken so far and `<name>-failed.png` of the failing moment (paths on stderr).
+7. Optionally `waitFor` the broken state, so the run fails once the bug is gone. The same scenario then becomes the "before" of a [before/after](/recipes/before-after).
 
 ```yaml PROJ-123-repro-variant-colour.yml
 name: PROJ-123-repro-variant-colour
@@ -25,5 +26,6 @@ steps:
     note: Image colour unchanged
     cursor: false
     hold: 2500
+  - screenshot: actual
   - caption: null
 ```

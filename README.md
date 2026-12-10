@@ -1,6 +1,6 @@
 # cue
 
-Lightweight scripted demo / evidence video recorder. Write a short scenario, `cue` plays it in Chromium and records a video with a **ghost cursor**, smooth **zoom**, **callouts**, **highlights** and **captions**.
+Lightweight scripted demo / evidence video recorder. Write a short scenario, `cue` plays it in Chromium and records a video with a **ghost cursor**, smooth **zoom**, **callouts**, **highlights** and **captions** — plus PNG **screenshots** at the moments you pick (or only screenshots, with `--no-video`).
 
 - CLI first (`cue run demo.yml`), typed SDK second (`import { record } from '@blackmouse572/cue'`) — one core.
 - Runtime: [Bun](https://bun.sh) + Playwright. That's the only dependency. ffmpeg is optional (`--mp4`, `--hq`, or when Playwright's own ffmpeg is not installed).
@@ -39,7 +39,8 @@ The skill expects the `cue` CLI on `PATH` (see Install above); agents also read 
 ```sh
 cue init brand                    # writes brand.yml, a commented starter
 cue validate brand.yml            # schema check, errors with line numbers
-cue run brand.yml                 # records, prints the video path
+cue run brand.yml                 # records, prints the video path (then one line per screenshot)
+cue run brand.yml --no-video      # screenshots only: no recording, faster
 cue run brand.yml --out videos/x.mp4 --speed 1.5 --headed
 cue steps                         # every step, option and scenario field
 ```
@@ -47,6 +48,8 @@ cue steps                         # every step, option and scenario field
 | `cue run` flag | |
 | --- | --- |
 | `-o, --out <path>` | Output file (default `videos/<name>.webm`; `.mp4` implies `--mp4`) |
+| `--no-video` | Screenshots only: nothing recorded (no ffmpeg needed), default speed 4 |
+| `--shots-dir <dir>` | Screenshot directory (default: next to the video) |
 | `--headed` | Show the browser |
 | `--speed <n>` | Pacing multiplier (2 = twice as fast) |
 | `--fps <n>` | Frame rate (default 60) |
@@ -56,9 +59,9 @@ cue steps                         # every step, option and scenario field
 | `--channel <name>` | Installed browser channel, e.g. `chrome` (overrides `channel`) |
 | `-q, --quiet` | Don't log steps |
 
-Exit codes: `0` ok (stdout = absolute video path), `1` recording failed (message names the step or phase; a `<out>.failed.webm` with what was recorded is kept, plus `.failed.mp4` with `--mp4`), `2` usage error / invalid scenario.
+Exit codes: `0` ok (stdout = absolute video path, then one PNG path per line), `1` recording failed (message names the step or phase; a `<out>.failed.webm` with what was recorded is kept, plus `.failed.mp4` with `--mp4`; screenshots taken so far are kept and `<name>-failed.png` shows the failing moment, listed on stderr), `2` usage error / invalid scenario.
 
-Video is encoded by Playwright's ffmpeg (installed by `cue setup`). When it is missing, cue pipes frames into the system ffmpeg (`PATH` or `FFMPEG_PATH`) instead; with neither, `cue run` fails before launching.
+Frames are piped into Playwright's ffmpeg (installed by `cue setup`), or the system ffmpeg (`PATH` or `FFMPEG_PATH`) when it is missing; with neither, `cue run` fails before launching.
 
 ## Scenario (YAML or JSON)
 
@@ -91,6 +94,7 @@ steps:
   - highlight: .price
     note: Price keeps default colour
     hold: 2000
+  - screenshot: price                      # videos/brand-price.png, as the video shows it
   - zoomOut
   - pause: 1000
 ```
@@ -111,9 +115,14 @@ Each list item has exactly one step key (its value is the main argument) plus op
 | `zoomOut` | — | `hold` |
 | `pause` | ms (not scaled by speed) | |
 | `scroll` | selector, or pixels (negative = up) | |
+| `screenshot` | name (file-safe, unique) | `selector`, `padding`, `fullPage`, `overlays` (default true), `caption`, `hold` |
 | `waitFor` | selector | `state`, `timeout` |
 
 `cursor: false` on a step hides the cursor for that step only (it fades back on the next one).
+
+### Screenshots
+
+`- screenshot: <name>` saves `<screenshots.dir>/<scenario>-<name>.png` (default dir: next to the video). It keeps the previous step's notes/highlights on screen, so put it right after the result you want to show. `overlays: false` hides cursor, notes, highlights and caption (clean app UI), `selector` crops to one element, `fullPage: true` takes the whole page. Taking a shot never shows in the video: the video holds its last frame for that instant. `video: false` (or `--no-video`) runs the same scenario without recording. Scenario field `screenshots: { dir, failure }` sets the directory and turns off the `<name>-failed.png` failure shot.
 
 ### Cursor
 
@@ -143,7 +152,7 @@ Relative paths: `serve`, `initScript.path` and `executablePath` are relative to 
 ## SDK
 
 ```ts
-import { record, defineScenario, Stage } from '@blackmouse572/cue';
+import { record, runScenario, defineScenario, Stage } from '@blackmouse572/cue';
 
 // 1. Scenario object (same schema/types as YAML: Step, ScenarioData are derived from one spec)
 const path = await record({
@@ -164,7 +173,14 @@ await record({ url: 'http://localhost:3000', out: 'videos/brand.webm' }, async (
   await s.pause(1000);
 });
 
-// 3. Inside Playwright tests: decorate an existing page, video handled by Playwright's own recordVideo
+// 3. Video + screenshots: s.screenshot() resolves to the PNG path, runScenario() to every artifact
+const { video, screenshots } = await runScenario({ name: 'brand', url: 'http://localhost:3000' }, async (s) => {
+  await s.click('[data-testid=save]');
+  await s.screenshot('saved');                                         // videos/brand-saved.png
+  await s.screenshot('price', { selector: '.price', overlays: false }); // element only, clean
+});
+
+// 4. Inside Playwright tests: decorate an existing page, video handled by Playwright's own recordVideo
 test('brand', async ({ page }) => {
   const s = await Stage.attach(page, { speed: 1.5 });
   await page.goto('/account/brand');
@@ -174,14 +190,14 @@ test('brand', async ({ page }) => {
 
 `.ts` scenarios (escape hatch for custom logic): `cue run demo.ts` imports the file with Bun. Either `export default defineScenario({ ..., steps, async run(s) { ... } })` (CLI flags override its fields) or call `record()` yourself. `initScript` also takes a function there (serialized, runs in the page; paths are relative to the current directory). If `run()` throws, the partial video is kept and the error says `run failed: …` with the failing line.
 
-Exports: `record`, `defineScenario`, `Stage`, `loadScenarioFile`, `validateScenario`, `STEP_SPECS`, `SCENARIO_SPECS`, types `Step`, `StepObject`, `StepOptions<N>`, `ScenarioData`, `Scenario`, `Pacing`, errors `CueValidationError`, `CueStepError`, `CueRunError` (`phase`: launch/login/setup/run/encode, `partialVideo`).
+Exports: `record`, `runScenario` (`{ video?, screenshots }`), `defineScenario`, `Stage`, `loadScenarioFile`, `validateScenario`, `STEP_SPECS`, `SCENARIO_SPECS`, types `Step`, `StepObject`, `StepOptions<N>`, `ScenarioData`, `Scenario`, `Pacing`, errors `CueValidationError`, `CueStepError`, `CueRunError` (`phase`: launch/login/setup/run/encode, `partialVideo`, `screenshots`).
 
 ## Example
 
 `examples/demo.yml` records the self-contained fixture in `examples/site` (served locally, no external sites):
 
 ```sh
-bun run demo        # → videos/demo.webm
+bun run demo        # → videos/demo.webm, videos/demo-saved.png, videos/demo-price.png
 ```
 
 `examples/demo.ts` shows the same with typed steps + a custom `run` callback.
@@ -194,7 +210,7 @@ bun test            # unit (schema, geometry, pacing) + integration (CLI run, SD
 bun run typecheck
 ```
 
-How it works: `src/overlay.ts` is one function stringified into an init script (`context.addInitScript`), mounting a shadow-root `<cue-overlay>` as a sibling of `<body>` (so zoom never scales it) and exposing `window.__cue`. `src/stage.ts` drives steps; `src/recorder.ts` records with Playwright's `page.screencast` (started after the first page loads, so no blank frames). Pure math is shared by Node and the page: `src/geometry.ts` (camera, callout placement, arc), `src/spring.ts` (Motion-style analytic springs: physics or `visualDuration`/`bounce`, rest thresholds, follower with velocity-preserving retarget) and `src/easing.ts` (`cubicBezier`). See [NOTICE](NOTICE) for attributions.
+How it works: `src/overlay.ts` is one function stringified into an init script (`context.addInitScript`), mounting a shadow-root `<cue-overlay>` as a sibling of `<body>` (so zoom never scales it) and exposing `window.__cue`. `src/stage.ts` drives steps; `src/recorder.ts` pipes Playwright's `page.screencast` frames into ffmpeg at a constant frame rate (started after the first page loads, so no blank frames; screenshots freeze the pipe so they never show in the video). Pure math is shared by Node and the page: `src/geometry.ts` (camera, callout placement, arc), `src/spring.ts` (Motion-style analytic springs: physics or `visualDuration`/`bounce`, rest thresholds, follower with velocity-preserving retarget) and `src/easing.ts` (`cubicBezier`). See [NOTICE](NOTICE) for attributions.
 
 ## Release
 

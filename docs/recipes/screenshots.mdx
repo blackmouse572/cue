@@ -1,0 +1,46 @@
+---
+title: Screenshots
+description: Stills for a ticket comment, PR or chat, with or without the video.
+---
+
+A still is often the better evidence: it renders inline in a ticket, PR or Slack thread. Add `screenshot` steps where the proof is on screen; the same run gives you the video and the PNGs.
+
+1. Put a `screenshot` right after the step that shows the result (a `highlight` + `note`, a toast, a changed value). It captures the screen exactly as the video shows it at that moment, overlays included.
+2. For the app alone (no cursor, note, highlight or caption), add `overlays: false`. For one element, add `selector` (+ `padding`).
+3. Only need stills? `cue run <file> --no-video`: nothing is recorded, pacing defaults to speed 4, no ffmpeg needed.
+4. Read the PNG paths from stdout (one per line after the video) and attach those.
+
+```yaml PROJ-123-long-name-wrap.yml
+name: PROJ-123-long-name-wrap
+url: http://localhost:3000/products/very-long-name
+viewport: { width: 1440, height: 900 }
+steps:
+  - caption: "PROJ-123 — long product name wraps, no overflow"
+  - highlight: "[data-testid=product-title]"
+    note: Wraps to 2 lines, stays inside the card
+    cursor: false
+    hold: 2000
+  - screenshot: annotated            # as in the video: highlight, note, caption
+  - screenshot: title                # just the card title, clean
+    selector: "[data-testid=product-card]"
+    padding: 12
+    overlays: false
+  - screenshot: page                 # whole page, clean
+    fullPage: true
+    overlays: false
+  - caption: null
+```
+
+```sh
+cue run PROJ-123-long-name-wrap.yml
+# /abs/videos/PROJ-123-long-name-wrap.webm
+# /abs/videos/PROJ-123-long-name-wrap-annotated.png
+# /abs/videos/PROJ-123-long-name-wrap-title.png
+# /abs/videos/PROJ-123-long-name-wrap-page.png
+
+cue run PROJ-123-long-name-wrap.yml --no-video --shots-dir shots   # PNGs only, in ./shots
+```
+
+- Taking shots never shows in the video: it holds its last frame while the page is captured.
+- When a step fails (exit `1`), the shots taken so far are kept and `<name>-failed.png` shows the failing moment. The paths are on stderr (`  screenshot: …`): attach the failure shot to a bug report.
+- Names must be unique per scenario; `failed` is reserved.

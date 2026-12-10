@@ -60,6 +60,26 @@ await record({ url: 'http://localhost:3000', out: 'videos/brand.webm' }, async (
 
 `record()` resolves to the video path.
 
+## Screenshots
+
+`s.screenshot(name, opts)` saves a PNG (same options as the [`screenshot` step](/reference/steps#screenshot); `selector` may also be a Locator) and resolves to its path. `runScenario()` takes the same arguments as `record()` and resolves to every artifact:
+
+```ts
+import { runScenario } from '@blackmouse572/cue';
+
+const { video, screenshots } = await runScenario(
+  { name: 'brand', url: 'http://localhost:3000', video: false, screenshots: { dir: 'shots' } },
+  async (s) => {
+    await s.click('[data-testid=save]');
+    const path = await s.screenshot('saved');                                     // shots/brand-saved.png
+    await s.screenshot('price', { selector: s.page.locator('.price'), overlays: false });
+  },
+);
+// video: undefined (video: false), screenshots: ['/abs/shots/brand-saved.png', '/abs/shots/brand-price.png']
+```
+
+With `Stage.attach(page, { screenshots: { dir: 'shots' } })` the files are `<dir>/<name>.png` (default dir `screenshots`).
+
 ## Inside Playwright tests
 
 Decorate an existing page; the video is handled by Playwright's own `recordVideo`.
@@ -82,4 +102,4 @@ The package ships TypeScript sources and uses Bun APIs, so it runs under Bun onl
 
 ## Exports
 
-`record`, `defineScenario`, `Stage`, `loadScenarioFile`, `validateScenario`, `STEP_SPECS`, `SCENARIO_SPECS`, types `Step`, `StepObject`, `StepOptions<N>`, `ScenarioData`, `Scenario`, `Pacing`, errors `CueValidationError`, `CueStepError`, `CueRunError` (`phase`: launch/login/setup/run/encode, `partialVideo`).
+`record`, `runScenario` (`{ video?, screenshots }`), `defineScenario`, `Stage`, `loadScenarioFile`, `validateScenario`, `STEP_SPECS`, `SCENARIO_SPECS`, types `Step`, `StepObject`, `StepOptions<N>`, `ScenarioData`, `Scenario`, `Pacing`, errors `CueValidationError`, `CueStepError`, `CueRunError` (`phase`: launch/login/setup/run/encode, `partialVideo`, `screenshots`: shots kept, then `<name>-failed.png`).
