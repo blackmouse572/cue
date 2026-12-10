@@ -1,0 +1,34 @@
+---
+title: Ticket evidence
+description: Show a reviewer that the acceptance criterion is met, in one short flow.
+---
+
+1. Pick the one acceptance criterion (or tightly related set) the video proves. Several unrelated criteria → several videos.
+2. Record against the branch that has the fix (local dev server, or a preview environment).
+3. Name it `<ticket>-<slug>` (e.g. `PROJ-123-long-name-wrap`), with `name:` the same.
+4. Structure:
+   - `caption: "<ticket> — <what it proves>"`
+   - act to reach the state (zoom into the working area once)
+   - the action that matters → `note`
+   - `zoomOut` if the result is page-wide
+   - `highlight` the result + `note` + `cursor: false` + `hold: 2000`
+   - `caption: null`
+5. Use `--mp4` when attaching to a ticket tracker, PR or chat.
+
+```yaml PROJ-123-long-name-wrap.yml
+name: PROJ-123-long-name-wrap
+url: http://localhost:3000/products/very-long-name
+viewport: { width: 1440, height: 900 }
+steps:
+  - caption: "PROJ-123 — long product name wraps, no overflow"
+  - waitFor: "[data-testid=product-title]"
+  - highlight: "[data-testid=product-title]"
+    note: Wraps to 2 lines, stays inside the card
+    cursor: false
+    hold: 2000
+  - caption: null
+```
+
+```sh
+cue run PROJ-123-long-name-wrap.yml --mp4
+```

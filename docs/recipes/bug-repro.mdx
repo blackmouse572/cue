@@ -1,0 +1,29 @@
+---
+title: Bug repro
+description: Show a bug happening, deterministically.
+---
+
+1. Get the exact repro steps and environment (URL, account role, data) first.
+2. Name it `<ticket>-repro-<slug>`.
+3. Captions: `"Steps: …"` while acting, then `"Expected: …"` and `"Actual: …"` at the result.
+4. `highlight` the wrong result with a `note` stating actual vs expected.
+5. If the bug is intermittent, a step may time out: exit `1` still leaves `<out>.failed.webm`.
+6. Optionally `waitFor` the broken state, so the run fails once the bug is gone. The same scenario then becomes the "before" of a [before/after](/recipes/before-after).
+
+```yaml PROJ-123-repro-variant-colour.yml
+name: PROJ-123-repro-variant-colour
+url: https://staging.example.com/products/tee
+viewport: { width: 1440, height: 900 }
+steps:
+  - caption: "Steps: open product page, pick colour Black"
+  - click: "role=radio[name=\"Black\"]"
+    zoom: 1.6
+    note: Select Black
+  - zoomOut
+  - caption: "Expected: image turns black · Actual: stays white"
+  - highlight: "[data-testid=product-image]"
+    note: Image colour unchanged
+    cursor: false
+    hold: 2500
+  - caption: null
+```

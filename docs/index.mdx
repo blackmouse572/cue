@@ -1,0 +1,49 @@
+---
+title: Introduction
+description: Scripted demo and evidence videos with a ghost cursor, zoom, callouts, highlights and captions.
+---
+
+`cue` plays a short scenario (YAML, JSON or TypeScript) in Chromium and records a video with a **ghost cursor**, smooth **zoom**, **callouts**, **highlights** and **captions**.
+
+- CLI first (`cue run demo.yml`), typed SDK second (`import { record } from 'cue'`), one core.
+- Runtime: [Bun](https://bun.sh) + Playwright. ffmpeg is optional (`--mp4`, `--hq`).
+
+| Zoom + callout + hand cursor | Camera follows the cursor | Highlight (dim) + callout, cursor hidden |
+| --- | --- | --- |
+| ![zoom](/img/zoom-callout.jpg) | ![follow](/img/camera-follow.jpg) | ![highlight](/img/highlight.jpg) |
+
+## What it is for
+
+Short videos of a web UI flow: evidence for a ticket or PR, before/after comparisons, demo walkthroughs and bug repros. Keep each one under about 60 seconds: one flow, one point.
+
+```yaml
+name: brand
+url: http://localhost:3000/account/brand
+viewport: { width: 1440, height: 900 }
+steps:
+  - caption: Change brand colour to white
+  - click: "[data-testid=primary-colour]"
+    zoom: 1.8
+    note: Pick primary
+  - type: input[name=hex]
+    text: "#FFFFFF"
+  - highlight: .price
+    note: Price keeps default colour
+    hold: 2000
+  - zoomOut
+```
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" href="/quickstart">Install, write a scenario, record.</Card>
+  <Card title="Steps reference" href="/reference/steps">Every step and option.</Card>
+  <Card title="Recipes" href="/recipes/ticket-evidence">Ticket evidence, before/after, demo, bug repro.</Card>
+  <Card title="Agent skill" href="/guides/agent-skill">Let a coding agent record videos for you.</Card>
+</CardGroup>
+
+## Limitations
+
+- Bun runtime: the package ships TypeScript sources and uses Bun APIs (`Bun.YAML`, `Bun.serve`, `Bun.which`); Node can't import it yet.
+- Chromium only. `--hq` frames are at viewport (CSS-pixel) size.
+- Zoom transforms `<body>`: pages that render into `<html>` outside `<body>` aren't zoomed, and `position: fixed` elements that already have a CSS `translate` aren't compensated.
+- Notes and highlights track one element each; shadow-DOM-only overlays of the page can sit above the dim layer.
+- YAML line numbers in errors are best-effort for block style (flow-style YAML and JSON report paths only).
