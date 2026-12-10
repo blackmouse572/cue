@@ -101,3 +101,51 @@ describe('motion smoothness', () => {
     30_000,
   );
 });
+
+describe('capture keep-alive', () => {
+  const ka = (page: Page) =>
+    page.evaluate(() => [...document.querySelector('cue-overlay')!.shadowRoot!.querySelectorAll<HTMLElement>('.ka')].some((k) => k.style.backdropFilter !== ''));
+
+  test(
+    'a note right after a zoom is captured (no ~270ms screencast freeze)',
+    async () => {
+      const { page } = await setup();
+      let frames: number[] = [];
+      await page.screencast.start({ size: { width: 1280, height: 800 }, quality: 80, onFrame: () => void frames.push(performance.now()) });
+      const el = page.locator('[data-testid=primary-white]');
+      await el.evaluate((e) => (window as any).__cue.zoomTo(e, 1.8, 500));
+      frames = [];
+      const t0 = performance.now();
+      await el.evaluate((e) => (window as any).__cue.note(e, 'Pick white as the primary colour', {}));
+      await new Promise((r) => setTimeout(r, 400));
+      await page.screencast.stop();
+      const f = frames.filter((t) => t - t0 <= 400);
+      // Before the fix: 2-3 frames, then nothing for ~270ms (the whole note enter animation).
+      const gaps = f.slice(1).map((t, i) => t - f[i]!);
+      expect(f.length).toBeGreaterThanOrEqual(10);
+      expect(Math.max(...gaps)).toBeLessThan(150);
+      await page.close();
+    },
+    30_000,
+  );
+
+  test(
+    'zoom settles in < 1s at default pacing, keep-alive runs only after it and leaves pixels unchanged',
+    async () => {
+      const { page } = await setup();
+      const el = page.locator('[data-testid=primary-white]');
+      expect(await ka(page)).toBe(false);
+      await el.evaluate((e) => (window as any).__cue.zoomTo(e, 1.8, 500));
+      const tr: { now: number }[] = await page.evaluate(() => (window as any).__cueTrace);
+      expect(tr.at(-1)!.now - tr[0]!.now).toBeLessThan(1000); // was ~1030ms: sub-pixel spring tail
+      expect(await ka(page)).toBe(true);
+      const ticking = await page.screenshot();
+      await new Promise((r) => setTimeout(r, 1200));
+      expect(await ka(page)).toBe(false); // static: not repainted
+      const idle = await page.screenshot();
+      expect(Buffer.compare(ticking, idle)).toBe(0);
+      await page.close();
+    },
+    30_000,
+  );
+});

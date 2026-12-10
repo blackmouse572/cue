@@ -184,3 +184,16 @@ export function zoomPath(s0: number, u0: { x: number; y: number }, s1: number, u
   const fy = axis(u0.y, u1.y);
   return (s: number) => ({ x: fx(s), y: fy(s) });
 }
+
+/** Largest on-screen offset (px, over the viewport corners) between window (s, u) and the final window (s1, u1). */
+export function windowError(s: number, u: { x: number; y: number }, s1: number, u1: { x: number; y: number }, viewport: Size) {
+  let err = 0;
+  for (const qx of [0, viewport.width])
+    for (const qy of [0, viewport.height]) {
+      // Page point shown at screen corner q in the final window, and where it is on screen now.
+      const px = u1.x + qx / s1;
+      const py = u1.y + qy / s1;
+      err = Math.max(err, Math.abs(s * (px - u.x) - qx), Math.abs(s * (py - u.y) - qy));
+    }
+  return err;
+}
