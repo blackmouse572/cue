@@ -5,3 +5,5 @@ videos/
 /cue-bin
 .DS_Store
 dist/
+!docs/videos/
+!docs/videos/*.mp4

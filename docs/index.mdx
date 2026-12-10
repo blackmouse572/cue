@@ -8,6 +8,10 @@ description: Scripted demo and evidence videos with a ghost cursor, zoom, callou
 - CLI first (`cue run demo.yml`), typed SDK second (`import { record } from '@blackmouse572/cue'`), one core.
 - Runtime: [Bun](https://bun.sh) + Playwright. ffmpeg is optional (`--mp4`, `--hq`).
 
+<Frame caption="Recorded with cue: callouts on the staged items, pick a device, type a message, highlight the transfers.">
+  <video controls autoPlay muted loop playsInline src="/videos/send.mp4" />
+</Frame>
+
 | Zoom + callout + hand cursor | Camera follows the cursor | Highlight (dim) + callout, cursor hidden |
 | --- | --- | --- |
 | ![zoom](/img/zoom-callout.jpg) | ![follow](/img/camera-follow.jpg) | ![highlight](/img/highlight.jpg) |
