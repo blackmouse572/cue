@@ -150,3 +150,37 @@ export function fitScale(target: Rect, viewport: Size, scale: number, maxFill = 
   );
   return Math.min(Math.max(Math.min(scale, fit), 1), Math.max(scale, 1));
 }
+
+// ---------- camera window (visible rect at 1x coords) ----------
+
+/** Visible window's top-left (1x viewport coords) for `scale`, centred on `focus`, clamped to the viewport. */
+export function windowFor(focus: { x: number; y: number }, viewport: Size, scale: number) {
+  const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi);
+  const s = Math.max(scale, 1);
+  return {
+    x: clamp(focus.x - viewport.width / s / 2, 0, viewport.width - viewport.width / s),
+    y: clamp(focus.y - viewport.height / s / 2, 0, viewport.height - viewport.height / s),
+  };
+}
+
+/** Body transform (origin 0 0) showing window `u` at `scale`; `origin` = body's untransformed top-left. */
+export function windowTransform(u: { x: number; y: number }, origin: { x: number; y: number }, scale: number): ZoomTransform {
+  return { scale, tx: (scale - 1) * origin.x - scale * u.x, ty: (scale - 1) * origin.y - scale * u.y };
+}
+
+/**
+ * Zoom path from window (s0, u0) to (s1, u1) as a pure scale about their fixed point: returns u(s).
+ * Every point moves radially (no clamp kinks), the window stays inside the viewport for any s
+ * between s0 and s1, and u is monotonic in s. Requires s1 !== s0 (pans use their own spring).
+ */
+export function zoomPath(s0: number, u0: { x: number; y: number }, s1: number, u1: { x: number; y: number }) {
+  const axis = (a0: number, a1: number) => {
+    if (Math.abs(s1 - s0) < 1e-9) return () => a1;
+    const P = (s1 * a1 - s0 * a0) / (s1 - s0); // fixed point (page coords)
+    const X = s0 * (P - a0); // its screen offset, constant during the zoom
+    return (s: number) => P - X / s;
+  };
+  const fx = axis(u0.x, u1.x);
+  const fy = axis(u0.y, u1.y);
+  return (s: number) => ({ x: fx(s), y: fy(s) });
+}

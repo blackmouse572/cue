@@ -245,15 +245,25 @@ export class Stage {
     return loc;
   }
 
-  /** prepare + glide the cursor to the element centre + optional note. */
+  /**
+   * Glide the cursor to the element, then zoom (if asked) so the cursor is already on the target
+   * and rides the zoom with it; then the optional note.
+   */
   private async approach(target: Target, o: { zoom?: number | boolean; note?: string; placement?: string }) {
-    const loc = await this.prepare(target, o.zoom);
-    const box = await loc.boundingBox();
-    if (!box) throw new Error(`element has no box: ${String(target)}`);
-    const ms = this.cursorHidden ? 0 : glideDuration(this.cursor, center(box), this.pacing.move);
-    const to = await this.elApi(loc, 'moveToEl', ms);
-    await this.page.mouse.move(to.x, to.y);
-    this.cursor = to;
+    const loc = await this.prepare(target, undefined);
+    const glide = async (maxMs: number) => {
+      const box = await loc.boundingBox();
+      if (!box) throw new Error(`element has no box: ${String(target)}`);
+      const ms = this.cursorHidden ? 0 : glideDuration(this.cursor, center(box), maxMs);
+      this.cursor = await this.elApi(loc, 'moveToEl', ms);
+    };
+    await glide(this.pacing.move);
+    const scale = zoomScale(o.zoom);
+    if (scale) {
+      await this.elApi(loc, 'zoomTo', scale, this.pacing.zoom);
+      await glide(Math.round(this.pacing.move / 3)); // tiny correction if the zoom was clamped
+    }
+    await this.page.mouse.move(this.cursor.x, this.cursor.y);
     if (o.note) await this.showNote(loc, o.note, o.placement);
     return loc;
   }
