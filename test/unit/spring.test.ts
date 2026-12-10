@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { createFollower, createSpring, createSpring2D, resolvePhysics } from '../../src/spring.ts';
 import { CSS_EASE, cubicBezier } from '../../src/easing.ts';
-import { arcPoint, cameraTransform, fitScale, zoomTransform } from '../../src/geometry.ts';
+import { arcPoint, cameraTransform, fitScale, windowFor, windowTransform, zoomPath, zoomTransform } from '../../src/geometry.ts';
 
 const k = 100;
 const m = 1;
@@ -194,5 +194,53 @@ describe('camera', () => {
     expect(fitScale({ x: 0, y: 0, width: 600, height: 100 }, vp, 3)).toBeCloseTo(1.5);
     expect(fitScale({ x: 0, y: 0, width: 50, height: 50 }, vp, 2)).toBe(2);
     expect(fitScale({ x: 0, y: 0, width: 5000, height: 50 }, vp, 2)).toBe(1);
+  });
+});
+
+describe('zoom path (fixed-point camera)', () => {
+  const vp = { width: 1280, height: 800 };
+  const u0 = { x: 0, y: 0 };
+  const s1 = 1.8;
+  const u1 = windowFor({ x: 409, y: 278 }, vp, s1);
+  const path = zoomPath(1, u0, s1, u1);
+  const steps = Array.from({ length: 101 }, (_, i) => 1 + ((s1 - 1) * i) / 100);
+
+  test('hits both windows exactly', () => {
+    expect(path(1).x).toBeCloseTo(0, 9);
+    expect(path(1).y).toBeCloseTo(0, 9);
+    expect(path(s1).x).toBeCloseTo(u1.x, 9);
+    expect(path(s1).y).toBeCloseTo(u1.y, 9);
+  });
+
+  test('window is monotonic and always inside the viewport (no clamp kinks)', () => {
+    let prev = path(1);
+    for (const s of steps) {
+      const u = path(s);
+      expect(u.x).toBeGreaterThanOrEqual(prev.x - 1e-9);
+      expect(u.y).toBeGreaterThanOrEqual(prev.y - 1e-9);
+      expect(u.x).toBeGreaterThanOrEqual(-1e-9);
+      expect(u.x).toBeLessThanOrEqual(vp.width - vp.width / s + 1e-9);
+      expect(u.y).toBeLessThanOrEqual(vp.height - vp.height / s + 1e-9);
+      prev = u;
+    }
+  });
+
+  test('pure scale about one fixed point: every point moves radially, target moves smoothly', () => {
+    const o = { x: 0, y: 0 };
+    const screen = (p: { x: number; y: number }, s: number) => {
+      const z = windowTransform(path(s), o, s);
+      return { x: z.tx + s * p.x, y: z.ty + s * p.y };
+    };
+    // Target screen speed per equal scale step must change gradually (old clamp: sudden stop).
+    const target = { x: 409, y: 278 };
+    const pos = steps.map((s) => screen(target, s));
+    const sp = pos.slice(1).map((p, i) => Math.hypot(p.x - pos[i]!.x, p.y - pos[i]!.y));
+    for (let i = 1; i < sp.length; i++) expect(Math.abs(sp[i]! - sp[i - 1]!)).toBeLessThan(0.05);
+  });
+
+  test('windowFor clamps to the viewport', () => {
+    expect(windowFor({ x: 0, y: 0 }, vp, 2)).toEqual({ x: 0, y: 0 });
+    expect(windowFor({ x: 1280, y: 800 }, vp, 2)).toEqual({ x: 640, y: 400 });
+    expect(windowFor({ x: 640, y: 400 }, vp, 1)).toEqual({ x: 0, y: 0 });
   });
 });
