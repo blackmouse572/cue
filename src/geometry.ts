@@ -109,5 +109,44 @@ export function center(r: Rect) {
 export function glideDuration(from: { x: number; y: number }, to: { x: number; y: number }, max: number) {
   const d = Math.hypot(to.x - from.x, to.y - from.y);
   if (d < 1) return 0;
-  return Math.round(Math.min(max, Math.max(max * 0.35, max * Math.sqrt(d / 900))));
+  return Math.round(Math.min(max, Math.max(max * 0.5, max * Math.sqrt(d / 900))));
+}
+
+// ---------- paths & camera ----------
+
+/**
+ * Bow a straight-line position `pos` (between `from` and `to`) sideways so the path arcs gently,
+ * like a wrist pivot. Offset is 0 at both ends, max (bend × distance, capped) in the middle.
+ */
+export function arcPoint(from: { x: number; y: number }, to: { x: number; y: number }, pos: { x: number; y: number }, bend = 0.12, maxPx = 90) {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const len = Math.hypot(dx, dy);
+  if (len < 1) return { x: pos.x, y: pos.y };
+  const q = Math.min(Math.max(((pos.x - from.x) * dx + (pos.y - from.y) * dy) / (len * len), 0), 1);
+  const off = Math.min(len * bend, maxPx) * (dx >= 0 ? -1 : 1) * 4 * q * (1 - q);
+  return { x: pos.x + (-dy / len) * off, y: pos.y + (dx / len) * off };
+}
+
+/**
+ * Camera transform for the body (origin 0 0): magnify by `scale` around `focus` (untransformed
+ * viewport coords), clamped so only content of the viewport is shown.
+ */
+export function cameraTransform(focus: { x: number; y: number }, origin: { x: number; y: number }, viewport: Size, scale: number): ZoomTransform {
+  const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi);
+  const s = Math.max(scale, 1);
+  const visW = viewport.width / s;
+  const visH = viewport.height / s;
+  const ux = clamp(focus.x - visW / 2, 0, viewport.width - visW);
+  const uy = clamp(focus.y - visH / 2, 0, viewport.height - visH);
+  return { scale: s, tx: (s - 1) * origin.x - s * ux, ty: (s - 1) * origin.y - s * uy };
+}
+
+/** Largest scale ≤ `scale` (and ≥ 1) at which `target` still fits in `maxFill` of the viewport. */
+export function fitScale(target: Rect, viewport: Size, scale: number, maxFill = 0.9) {
+  const fit = Math.min(
+    target.width > 0 ? (maxFill * viewport.width) / target.width : scale,
+    target.height > 0 ? (maxFill * viewport.height) / target.height : scale,
+  );
+  return Math.min(Math.max(Math.min(scale, fit), 1), Math.max(scale, 1));
 }

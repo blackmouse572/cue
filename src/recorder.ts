@@ -151,7 +151,7 @@ export async function record(scenario: Scenario, run?: (s: Stage) => Promise<voi
   const name = data.name ?? 'cue';
   const output = resolveOutput(name, data.out, data.hq, data.mp4);
   const ffmpeg = output.mp4 ? requireFfmpeg(data.hq ? '--hq' : 'mp4 output') : null;
-  const fps = data.fps ?? (data.hq ? 30 : 25);
+  const fps = data.fps ?? 60;
   const server = data.serve ? serveStatic(data.serve) : undefined;
   const origin = server?.url.href;
   const url = data.url !== undefined || origin ? new URL(data.url ?? '/', origin).href : undefined;

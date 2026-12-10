@@ -2,7 +2,8 @@ import type { Locator, Page } from 'playwright';
 import { center, glideDuration } from './geometry.ts';
 import { overlayScript, type CueOverlayApi } from './overlay.ts';
 import { resolvePacing, zoomScale, DEFAULT_ZOOM } from './pacing.ts';
-import type { Pacing, ParsedStep, StepName, StepOptions } from './schema.ts';
+import type { CursorOptions, Pacing, ParsedStep, StepName, StepOptions } from './schema.ts';
+import { resolveCursor } from './cursor.ts';
 
 /** A selector string or a Playwright Locator. */
 export type Target = string | Locator;
@@ -13,8 +14,8 @@ export interface StageOptions {
   pacing?: Partial<Pacing>;
   /** Base for relative `goto` URLs. */
   baseUrl?: string;
-  /** Show the ghost cursor (default true). */
-  cursor?: boolean;
+  /** false hides the ghost cursor; or style/size/hotspot/colour/click effect options. */
+  cursor?: boolean | CursorOptions;
   accent?: string;
   /** Log each step to stderr. */
   log?: (msg: string) => void;
@@ -39,6 +40,7 @@ function stepLabel(name: ParsedStep['name'], arg: unknown) {
 export class Stage {
   readonly pacing: Pacing;
   private cursor = { x: 0, y: 0 };
+  private cursorHidden = false;
 
   private constructor(
     readonly page: Page,
@@ -49,7 +51,7 @@ export class Stage {
 
   /** Install the overlay on the page's context (survives navigation) and the current document. */
   static async attach(page: Page, opts: StageOptions = {}): Promise<Stage> {
-    const script = overlayScript({ cursor: opts.cursor ?? true, accent: opts.accent ?? '#f59e0b' });
+    const script = overlayScript({ cursor: resolveCursor(opts.cursor), accent: opts.accent ?? '#f59e0b' });
     await page.context().addInitScript({ content: script });
     if (page.url() !== 'about:blank') await page.evaluate(script).catch(() => {});
     const stage = new Stage(page, opts);
@@ -72,7 +74,7 @@ export class Stage {
     await this.begin('click', target, o);
     const loc = await this.approach(target, o);
     await sleep(this.pacing.preClick);
-    await this.api('press', this.cursor.x, this.cursor.y);
+    await this.api('press');
     await loc.click();
     await this.hold(o.hold, o.note ? this.pacing.note : this.pacing.postClick);
   }
@@ -88,7 +90,7 @@ export class Stage {
     await this.begin('type', target, o);
     const loc = await this.approach(target, o);
     await sleep(this.pacing.preClick);
-    await this.api('press', this.cursor.x, this.cursor.y);
+    await this.api('press');
     await loc.click();
     if (o.clear !== false) await loc.fill('');
     await loc.pressSequentially(text, { delay: o.delay ?? this.pacing.type });
@@ -195,9 +197,14 @@ export class Stage {
   }
 
   /** Clear previous notes, apply the step's caption. */
-  private async begin(name: ParsedStep['name'], arg: unknown, o: { caption?: string; hold?: number }) {
+  private async begin(name: ParsedStep['name'], arg: unknown, o: { caption?: string; hold?: number; cursor?: boolean }) {
     this.log(name, arg);
     await this.api('clearNotes').catch(() => {});
+    const hide = o.cursor === false;
+    if (hide !== this.cursorHidden) {
+      this.cursorHidden = hide;
+      await this.api('setCursorVisible', !hide).catch(() => {});
+    }
     if (o.caption !== undefined) await this.api('caption', o.caption);
   }
 
@@ -231,7 +238,8 @@ export class Stage {
     const loc = this.loc(target);
     await loc.waitFor({ state: 'visible' });
     const scale = zoomScale(zoom);
-    if (!scale && !(await this.inViewport(loc))) await this.zoomOut({}, true);
+    // Off-screen even at 1x: zoom out before scrolling (otherwise the camera just follows).
+    if (!scale && (await this.api('zoomed')) && !(await this.elApi(loc, 'inView'))) await this.zoomOut({}, true);
     await this.scrollTo(loc);
     if (scale) await this.elApi(loc, 'zoomTo', scale, this.pacing.zoom);
     return loc;
@@ -242,9 +250,8 @@ export class Stage {
     const loc = await this.prepare(target, o.zoom);
     const box = await loc.boundingBox();
     if (!box) throw new Error(`element has no box: ${String(target)}`);
-    const to = center(box);
-    const ms = glideDuration(this.cursor, to, this.pacing.move);
-    await this.api('moveTo', to.x, to.y, ms);
+    const ms = this.cursorHidden ? 0 : glideDuration(this.cursor, center(box), this.pacing.move);
+    const to = await this.elApi(loc, 'moveToEl', ms);
     await this.page.mouse.move(to.x, to.y);
     this.cursor = to;
     if (o.note) await this.showNote(loc, o.note, o.placement);
@@ -259,12 +266,6 @@ export class Stage {
     await this.elApi(loc, 'scrollIntoView', this.pacing.scroll);
   }
 
-  private async inViewport(loc: Locator) {
-    const box = await loc.boundingBox();
-    const vp = this.page.viewportSize();
-    if (!box || !vp) return false;
-    return box.x >= 0 && box.y >= 0 && box.x + box.width <= vp.width && box.y + box.height <= vp.height;
-  }
 
   /** Explicit `hold` is scaled by speed like everything else. */
   private async hold(explicit: number | undefined, fallback: number) {

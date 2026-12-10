@@ -99,6 +99,8 @@ export function loadScenarioFile(file: string): LoadedScenario & { ok: boolean }
   const res = loadScenarioText(readFileSync(file, 'utf8'), format);
   if (res.ok && !res.data.name) res.data = { ...res.data, name: basename(file).replace(/\.(ya?ml|json)$/i, '') };
   if (res.ok && res.data.serve) res.data = { ...res.data, serve: resolve(dirname(file), res.data.serve) };
+  const c = res.data.cursor;
+  if (res.ok && typeof c === 'object' && c.src && !/^(data|https?):/i.test(c.src)) res.data = { ...res.data, cursor: { ...c, src: resolve(dirname(file), c.src) } };
   return res;
 }
 

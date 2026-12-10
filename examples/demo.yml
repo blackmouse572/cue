@@ -5,6 +5,9 @@ serve: site                      # static server for ./site, relative to this fi
 url: /                           # resolved against the served origin
 viewport: { width: 1280, height: 800 }
 out: videos/demo.webm
+cursor:
+  style: macos                   # arrow, switches to a hand over clickable elements
+  clickEffect: ripple
 
 steps:
   - caption: Change the brand colour to white
@@ -14,14 +17,14 @@ steps:
   - type: input[name=hex]
     text: "#FFFFFF"
     note: Hex value updates too
+  - click: "[data-testid=save]"            # still zoomed: the camera follows the cursor
+    caption: Save — a toast confirms
   - zoomOut
   - highlight: .price
     note: Price keeps its default colour
     placement: left
+    cursor: false                          # hide the cursor for this step
     hold: 2200
-  - click: "[data-testid=save]"
-    caption: Save — a toast confirms
-  - waitFor: "#toast.show"
   - scroll: "#danger"
     caption: Danger zone stays untouched
   - scroll: -2000

@@ -6,6 +6,7 @@ url: http://localhost:3000          # start page (opened before recording starts
 viewport: { width: 1440, height: 900 }
 # out: videos/{{name}}.webm         # default videos/<name>.webm
 # speed: 1                          # 2 = twice as fast
+# cursor: { style: macos, clickEffect: ripple }   # macos | pointer | dot | custom (+ src); false = none
 # storageState: .auth/state.json    # reuse a logged-in session
 # login:                            # or log in first (not recorded)
 #   url: /login

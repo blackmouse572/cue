@@ -26,6 +26,10 @@ const NOTE = { kind: 'string', doc: 'Callout bubble pointing at the target.' } a
 const HOLD = { kind: 'number', doc: 'Milliseconds to hold after the step (default: pacing.step, or pacing.note when a note is shown).' } as const;
 const PLACEMENT = { kind: PLACEMENTS, doc: 'Callout side.' } as const;
 const CAPTION = { kind: 'string', doc: 'Set the caption bar text before the step.' } as const;
+const CURSOR = { kind: 'boolean', doc: 'false hides the cursor for this step (fades back on the next step).' } as const;
+
+export const CURSOR_STYLES = ['macos', 'pointer', 'dot', 'custom'] as const;
+export const CLICK_EFFECTS = ['ripple', 'pulse', 'none'] as const;
 
 export const STEP_SPECS = {
   goto: {
@@ -40,12 +44,12 @@ export const STEP_SPECS = {
   click: {
     arg: 'selector',
     doc: 'Glide the cursor to the element and click it.',
-    opts: { zoom: ZOOM, note: NOTE, placement: PLACEMENT, caption: CAPTION, hold: HOLD },
+    opts: { zoom: ZOOM, note: NOTE, placement: PLACEMENT, caption: CAPTION, cursor: CURSOR, hold: HOLD },
   },
   hover: {
     arg: 'selector',
     doc: 'Glide the cursor to the element and hover it.',
-    opts: { zoom: ZOOM, note: NOTE, placement: PLACEMENT, caption: CAPTION, hold: HOLD },
+    opts: { zoom: ZOOM, note: NOTE, placement: PLACEMENT, caption: CAPTION, cursor: CURSOR, hold: HOLD },
   },
   type: {
     arg: 'selector',
@@ -58,6 +62,7 @@ export const STEP_SPECS = {
       note: NOTE,
       placement: PLACEMENT,
       caption: CAPTION,
+      cursor: CURSOR,
       hold: HOLD,
     },
   },
@@ -80,6 +85,7 @@ export const STEP_SPECS = {
       note: NOTE,
       placement: PLACEMENT,
       caption: CAPTION,
+      cursor: CURSOR,
       hold: HOLD,
     },
   },
@@ -91,6 +97,7 @@ export const STEP_SPECS = {
       zoom: ZOOM,
       placement: PLACEMENT,
       caption: CAPTION,
+      cursor: CURSOR,
       hold: HOLD,
     },
   },
@@ -102,7 +109,7 @@ export const STEP_SPECS = {
   zoom: {
     arg: 'selector',
     doc: 'Smoothly zoom into the element. Stays zoomed until zoomOut, another zoom or goto.',
-    opts: { scale: { kind: 'number', doc: 'Zoom scale (default 1.8).' }, caption: CAPTION, hold: HOLD },
+    opts: { scale: { kind: 'number', doc: 'Zoom scale (default 1.8).' }, caption: CAPTION, cursor: CURSOR, hold: HOLD },
   },
   zoomOut: {
     arg: 'none',
@@ -140,19 +147,28 @@ export const SCENARIO_SPECS = {
   viewport: { kind: 'viewport', doc: 'Viewport and video size, e.g. { width: 1440, height: 900 } (default 1280x720).' },
   out: { kind: 'string', doc: 'Output video path (default videos/<name>.webm, or .mp4 with mp4/hq).' },
   speed: { kind: 'number', doc: 'Pacing multiplier: 2 = twice as fast, 0.5 = slower (default 1).' },
-  fps: { kind: 'number', doc: 'Frames per second (default 25, hq 30).' },
+  fps: { kind: 'number', doc: 'Frames per second (default 60: motion is integrated per display frame).' },
   headed: { kind: 'boolean', doc: 'Show the browser window.' },
   hq: { kind: 'boolean', doc: 'High quality: JPEG q95 frames encoded by ffmpeg to H.264 .mp4, CRF 14 (requires ffmpeg).' },
   mp4: { kind: 'boolean', doc: 'Convert the .webm to .mp4 with ffmpeg (requires ffmpeg).' },
   storageState: { kind: 'string', doc: 'Playwright storageState JSON (cookies/localStorage) for authenticated pages.' },
   login: { kind: 'login', doc: 'Steps run before recording (not recorded), e.g. goto + fill + click. Session carries over.' },
-  cursor: { kind: 'boolean', doc: 'Show the ghost cursor (default true).' },
+  cursor: { kind: 'cursor', doc: 'false hides the ghost cursor; or { style, src, size, hotspot, color, clickEffect } (see README).' },
   accent: { kind: 'string', doc: 'Accent colour for highlights (default #f59e0b).' },
   pacing: { kind: 'pacing', doc: 'Fine-tune timings in ms: move, preClick, postClick, type, zoom, scroll, step, note.' },
   steps: { kind: 'steps', required: true, doc: 'Steps to perform, in order.' },
 } as const;
 
 export const PACING_KEYS = ['move', 'preClick', 'postClick', 'type', 'zoom', 'scroll', 'step', 'note'] as const;
+
+export const CURSOR_SPECS = {
+  style: { kind: CURSOR_STYLES, doc: 'macos (arrow, hand over clickables; default) | pointer (arrow only) | dot | custom (needs src).' },
+  src: { kind: 'string', doc: 'Image for style custom: .svg/.png path (relative to the scenario file) or data: URL.' },
+  size: { kind: 'number', doc: 'Cursor size in px (default 26; dot 20).' },
+  hotspot: { kind: 'point', doc: 'Click point inside the image, [x, y] in px at `size` (default arrow tip / dot centre).' },
+  color: { kind: 'string', doc: 'Fill colour (arrow/hand/dot; default #111, dot #111 at 55%).' },
+  clickEffect: { kind: CLICK_EFFECTS, doc: 'ripple (default) | pulse | none.' },
+} as const;
 
 // ---------- derived types ----------
 
@@ -213,6 +229,11 @@ export interface Viewport {
   height: number;
 }
 
+/** Ghost cursor appearance (scenario `cursor:` / SDK). */
+export type CursorOptions = {
+  -readonly [K in keyof typeof CURSOR_SPECS]?: (typeof CURSOR_SPECS)[K]['kind'] extends 'point' ? [number, number] : FieldType<(typeof CURSOR_SPECS)[K]['kind']>;
+};
+
 export interface LoginBlock {
   /** Optional start URL for the login steps (default: scenario url). */
   url?: string;
@@ -221,6 +242,8 @@ export interface LoginBlock {
 
 type ScenarioKind<K> = K extends 'viewport'
   ? Viewport
+  : K extends 'cursor'
+    ? boolean | CursorOptions
   : K extends 'login'
     ? LoginBlock
     : K extends 'pacing'
@@ -424,6 +447,26 @@ export function validateScenario(raw: unknown, opts: { requireSteps?: boolean } 
               issues.push({ path: `pacing.${pk}`, message: `unknown pacing key "${pk}"${hint(pk, PACING_KEYS)}; allowed: ${PACING_KEYS.join(', ')}` });
             else if (typeof pv !== 'number' || pv < 0) issues.push({ path: `pacing.${pk}`, message: 'must be a number of ms >= 0' });
           }
+        break;
+      case 'cursor':
+        if (typeof v === 'boolean') break;
+        if (!isObj(v)) {
+          issues.push({ path: k, message: 'cursor must be true/false or a mapping { style, src, size, hotspot, color, clickEffect }' });
+          break;
+        }
+        for (const [ck, cv] of Object.entries(v)) {
+          const f = (CURSOR_SPECS as Record<string, { kind: Kind | 'point' }>)[ck];
+          if (!f) {
+            issues.push({ path: `cursor.${ck}`, message: `unknown cursor option "${ck}"${hint(ck, Object.keys(CURSOR_SPECS))}; allowed: ${Object.keys(CURSOR_SPECS).join(', ')}` });
+            continue;
+          }
+          const err =
+            f.kind === 'point'
+              ? Array.isArray(cv) && cv.length === 2 && cv.every((n) => typeof n === 'number') ? undefined : 'must be [x, y] numbers'
+              : checkField(f.kind, cv);
+          if (err) issues.push({ path: `cursor.${ck}`, message: `${ck} ${err}` });
+        }
+        if (v.style === 'custom' && typeof v.src !== 'string') issues.push({ path: 'cursor.src', message: 'style custom needs src (an .svg/.png path or data: URL)' });
         break;
       case 'login':
         if (!isObj(v)) issues.push({ path: k, message: 'login must be a mapping with `steps` (and optional `url`)' });

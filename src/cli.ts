@@ -30,7 +30,7 @@ Options:
   -o, --out <path>     Output file (default videos/<name>.webm; .mp4 implies --mp4)
   --headed             Show the browser window
   --speed <n>          Pacing multiplier (2 = twice as fast)
-  --fps <n>            Frames per second (default 25, hq 30)
+  --fps <n>            Frames per second (default 60)
   --mp4                Convert to H.264 .mp4 (needs ffmpeg)
   --hq                 High quality: q95 frames encoded with ffmpeg to H.264 .mp4 (needs ffmpeg)
   -q, --quiet          Don't log steps

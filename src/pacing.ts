@@ -2,11 +2,11 @@ import type { Pacing } from './schema.ts';
 
 /** Default timings (ms) tuned for humans watching at speed 1. */
 export const DEFAULT_PACING: Pacing = {
-  move: 650,
+  move: 900,
   preClick: 220,
   postClick: 380,
   type: 65,
-  zoom: 750,
+  zoom: 500,
   scroll: 650,
   step: 450,
   note: 1800,

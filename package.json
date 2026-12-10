@@ -13,7 +13,8 @@
   "files": [
     "src",
     "docs",
-    "README.md"
+    "README.md",
+    "NOTICE"
   ],
   "engines": {
     "bun": ">=1.3"
