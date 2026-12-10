@@ -1,8 +1,10 @@
+import { mkdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import type { Locator, Page } from 'playwright';
 import { center, glideDuration } from './geometry.ts';
 import { overlayScript, type CueOverlayApi } from './overlay.ts';
 import { resolvePacing, zoomScale, DEFAULT_ZOOM } from './pacing.ts';
-import type { CursorOptions, Pacing, ParsedStep, StepName, StepOptions } from './schema.ts';
+import { shotNameError, type CursorOptions, type Pacing, type ParsedStep, type StepName, type StepOptions } from './schema.ts';
 import { resolveCursor } from './cursor.ts';
 
 /** A selector string or a Playwright Locator. */
@@ -19,6 +21,19 @@ export interface StageOptions {
   accent?: string;
   /** Log each step to stderr. */
   log?: (msg: string) => void;
+  /** Where `screenshot` writes (the recorder sets this per scenario). */
+  screenshots?: ShotOptions;
+}
+
+export interface ShotOptions {
+  /** Directory for PNGs (default ./screenshots). */
+  dir?: string;
+  /** File name prefix, e.g. `<scenario>-`. */
+  prefix?: string;
+  /** Wraps each capture, e.g. to hold the video's last frame while shooting. */
+  freeze?: <T>(fn: () => Promise<T>) => Promise<T>;
+  /** Paths taken so far; pass one array to share names across stages. */
+  taken?: string[];
 }
 
 type Opts<N extends StepName> = StepOptions<N>;
@@ -41,12 +56,19 @@ export class Stage {
   readonly pacing: Pacing;
   private cursor = { x: 0, y: 0 };
   private cursorHidden = false;
+  private readonly taken: string[];
 
   private constructor(
     readonly page: Page,
     private readonly opts: StageOptions,
   ) {
     this.pacing = resolvePacing(opts.speed ?? 1, opts.pacing);
+    this.taken = opts.screenshots?.taken ?? [];
+  }
+
+  /** Screenshot paths taken so far, in order. */
+  get screenshots(): readonly string[] {
+    return this.taken;
   }
 
   /** Install the overlay on the page's context (survives navigation) and the current document. */
@@ -159,6 +181,38 @@ export class Stage {
     await this.hold(o.hold, this.pacing.step);
   }
 
+  /**
+   * Save a PNG (`<dir>/<prefix><name>.png`) and return its path. Overlays are included unless
+   * `overlays: false`; notes on screen stay (unlike other steps, nothing is cleared first).
+   */
+  async screenshot(name: string, o: Omit<Opts<'screenshot'>, 'selector'> & { selector?: Target } = {}): Promise<string> {
+    this.log('screenshot', name);
+    const bad = shotNameError(name);
+    if (bad) throw new Error(`screenshot ${bad}`);
+    if (o.selector !== undefined && o.fullPage) throw new Error('screenshot takes either selector or fullPage, not both');
+    const { dir = 'screenshots', prefix = '', freeze } = this.opts.screenshots ?? {};
+    const path = resolve(dir, `${prefix}${name}.png`);
+    if (this.taken.includes(path)) throw new Error(`screenshot "${name}" was already taken in this run`);
+    if (o.caption !== undefined) await this.api('caption', o.caption);
+    const loc = o.selector !== undefined ? await this.prepare(o.selector, undefined) : undefined;
+    await this.api('settled').catch(() => {});
+    mkdirSync(dir, { recursive: true });
+    const clean = o.overlays === false;
+    const shoot = async () => {
+      if (clean) await this.api('setOverlayVisible', false);
+      try {
+        const clip = loc ? await this.clipOf(loc, o.padding ?? 0) : undefined;
+        await this.page.screenshot({ path, clip, fullPage: o.fullPage });
+      } finally {
+        if (clean) await this.api('setOverlayVisible', true).catch(() => {});
+      }
+    };
+    await (freeze ? freeze(shoot) : shoot());
+    this.taken.push(path);
+    await this.hold(o.hold, 0);
+    return path;
+  }
+
   async waitFor(target: Target, o: Opts<'waitFor'> = {}) {
     this.log('waitFor', target);
     await this.loc(target).waitFor({ state: o.state ?? 'visible', timeout: o.timeout ?? 15_000 });
@@ -182,6 +236,7 @@ export class Stage {
       case 'zoomOut': return this.zoomOut(o);
       case 'pause': return this.pause(arg as number);
       case 'scroll': return this.scroll(arg as string | number, o);
+      case 'screenshot': return void (await this.screenshot(s, o));
       case 'waitFor': return this.waitFor(s, o);
       default: {
         const never: never = name;
@@ -270,6 +325,19 @@ export class Stage {
 
   private async showNote(loc: Locator, text: string, placement?: string) {
     await this.elApi(loc, 'note', text, { placement });
+  }
+
+  /** On-screen box of the element (zoom included), padded and clamped to the viewport. */
+  private async clipOf(loc: Locator, pad: number) {
+    const box = await loc.boundingBox();
+    if (!box) throw new Error('screenshot: element has no box');
+    const vp = this.page.viewportSize() ?? { width: 1280, height: 720 };
+    const x = Math.max(0, box.x - pad);
+    const y = Math.max(0, box.y - pad);
+    const width = Math.min(vp.width, box.x + box.width + pad) - x;
+    const height = Math.min(vp.height, box.y + box.height + pad) - y;
+    if (width < 1 || height < 1) throw new Error('screenshot: element is outside the viewport');
+    return { x, y, width, height };
   }
 
   private async scrollTo(loc: Locator) {

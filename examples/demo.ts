@@ -17,5 +17,6 @@ export default defineScenario({
     const hex = await s.page.inputValue('#hex');
     await s.caption(`Hex is now ${hex}`);
     await s.highlight('#hex', { hold: 1200 });
+    await s.screenshot('hex', { selector: '#hex', padding: 12 }); // videos/demo-ts-hex.png
   },
 });

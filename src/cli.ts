@@ -18,7 +18,7 @@ const HELP = {
 
 Usage:
   cue setup [--check]                               Install/check requirements (Chromium, ffmpeg)
-  cue run <file.yml|file.json|file.ts> [options]   Record a scenario
+  cue run <file.yml|file.json|file.ts> [options]   Record a scenario (video + screenshots)
   cue init [name] [--force]                         Write a commented starter scenario (<name>.yml)
   cue validate <file.yml|file.json>                 Check a scenario without recording
   cue steps                                         List steps, options and scenario fields
@@ -26,10 +26,13 @@ Usage:
 Run \`cue <command> --help\` for command options.`,
   run: `Usage: cue run <file> [options]
 
-Records the scenario in Chromium and prints the output video path.
+Records the scenario in Chromium and prints the output paths: the video first, then one line
+per screenshot (\`screenshot\` steps).
 
 Options:
   -o, --out <path>     Output file (default videos/<name>.webm; .mp4 implies --mp4)
+  --no-video           Screenshots only: don't record (no ffmpeg needed), default speed 4
+  --shots-dir <dir>    Screenshot directory (default: next to the video)
   --headed             Show the browser window
   --speed <n>          Pacing multiplier (2 = twice as fast)
   --fps <n>            Frames per second (default 60)
@@ -41,7 +44,8 @@ Options:
   -h, --help           Show this help
 
 Video: Playwright's ffmpeg (\`npx playwright install ffmpeg\`) or, when missing, the system ffmpeg
-(PATH or FFMPEG_PATH). On failure the partial video is kept as <out>.failed.webm.
+(PATH or FFMPEG_PATH). On failure the partial video is kept as <out>.failed.webm, screenshots
+taken so far are kept and the failing moment is saved as <name>-failed.png (paths on stderr).
 
 Exit codes: 0 ok, 1 recording failed, 2 usage error / invalid scenario.`,
   setup: `Usage: cue setup [--check]
@@ -73,7 +77,7 @@ function fail(msg: string, code: number = EXIT.usage): never {
 function stepsReference() {
   const out = ['Steps (one key per list item, e.g. `- click: "#save"` + options):', ''];
   for (const [name, spec] of Object.entries(STEP_SPECS)) {
-    const arg = { selector: '<selector>', string: '<text>', number: '<ms>', caption: '<text|null>', scroll: '<selector|px>', none: '' }[spec.arg];
+    const arg = { selector: '<selector>', string: '<text>', number: '<ms>', caption: '<text|null>', scroll: '<selector|px>', name: '<name>', none: '' }[spec.arg];
     out.push(`  ${name}${arg ? `: ${arg}` : ''}`.padEnd(34) + spec.doc);
     for (const [k, f] of Object.entries(spec.opts as Record<string, { kind: unknown; required?: boolean; doc: string }>))
       out.push(`      ${k}${f.required ? ' (required)' : ''}`.padEnd(34) + f.doc);
@@ -95,6 +99,8 @@ async function cmdRun(argv: string[]) {
       fps: { type: 'string' },
       mp4: { type: 'boolean' },
       hq: { type: 'boolean' },
+      'no-video': { type: 'boolean' },
+      'shots-dir': { type: 'string' },
       'executable-path': { type: 'string' },
       channel: { type: 'string' },
       quiet: { type: 'boolean', short: 'q' },
@@ -125,28 +131,32 @@ async function cmdRun(argv: string[]) {
       hq: values.hq,
       executablePath: values['executable-path'] && resolvePath(values['executable-path']),
       channel: values.channel,
+      video: values['no-video'] ? false : undefined,
+      screenshots: values['shots-dir'] !== undefined ? { dir: resolvePath(values['shots-dir']) } : undefined,
     }).filter(([, v]) => v !== undefined),
   );
   const log = values.quiet ? undefined : (m: string) => process.stderr.write(`  › ${m}\n`);
 
-  const { record, CueValidationError } = await import('./recorder.ts');
+  const { runScenario, mergeScenario, CueValidationError } = await import('./recorder.ts');
+  type Result = Awaited<ReturnType<typeof runScenario>>;
   try {
-    let out: string | undefined;
+    let res: Result | undefined;
     if (format === 'ts') {
       // Escape hatch: default-export a scenario, or call record() yourself (overrides come via env).
       process.env.CUE_OVERRIDES = JSON.stringify(overrides);
       const mod = (await import(pathToFileURL(resolve(file)).href)) as { default?: unknown };
-      const def = mod.default as Parameters<typeof record>[0] | undefined;
+      const def = mod.default as Parameters<typeof runScenario>[0] | undefined;
       if (def && typeof def === 'object') {
-        out = await record({ name: basename(file).replace(/\.[mc]?[tj]s$/, ''), log, ...def, ...overrides });
-      } else out = (globalThis as { __cueLastOutput?: string }).__cueLastOutput;
-      if (!out) fail(`${file} neither default-exported a scenario nor called record()`, EXIT.failed);
+        res = await runScenario(mergeScenario({ name: basename(file).replace(/\.[mc]?[tj]s$/, ''), log, ...def }, overrides));
+      } else res = (globalThis as { __cueLastResult?: Result }).__cueLastResult;
+      if (!res) fail(`${file} neither default-exported a scenario nor called record()`, EXIT.failed);
     } else {
       const loaded = loadScenarioFile(file);
       if (!loaded.ok) fail(`invalid scenario\n${formatIssues(file, loaded.issues)}`);
-      out = await record({ ...loaded.data, ...overrides, log });
+      res = await runScenario({ ...mergeScenario(loaded.data, overrides), log });
     }
-    console.log(out);
+    // Video first (existing consumers read line 1), then one line per screenshot.
+    for (const p of [res.video, ...res.screenshots]) if (p) console.log(p);
   } catch (e) {
     if (e instanceof CueValidationError) fail(e.message, EXIT.usage);
     fail(e instanceof Error ? e.message : String(e), EXIT.failed);

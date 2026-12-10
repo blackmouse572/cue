@@ -38,6 +38,10 @@ export interface CueOverlayApi {
   inView(el: Element): boolean;
   scrollIntoView(el: Element, ms: number): Promise<void>;
   scrollBy(dy: number, ms: number): Promise<void>;
+  /** Resolves once enter/exit/fade animations are done (stills never catch a half-faded note). */
+  settled(): Promise<void>;
+  /** Show/hide the whole overlay (cursor, notes, highlights, caption) without changing its state. */
+  setOverlayVisible(visible: boolean): void;
 }
 
 type Helpers = {
@@ -666,6 +670,13 @@ function installOverlay(h: Helpers, config: OverlayConfig) {
       await smoothScroll(dx, dy, ms);
     },
     scrollBy: (dy, ms) => smoothScroll(0, dy, ms),
+    async settled() {
+      if (!mount()) return;
+      await Promise.all(root.getAnimations().map((a) => a.finished.catch(() => {})));
+    },
+    setOverlayVisible(visible) {
+      if (mount()) host!.style.visibility = visible ? '' : 'hidden';
+    },
   };
   w.__cue = api;
 }

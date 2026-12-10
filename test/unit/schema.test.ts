@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { lineOf, loadScenarioFile, loadScenarioText, resolvePath } from '../../src/scenario.ts';
 import { validateScenario, type ScenarioData, type Step } from '../../src/schema.ts';
 import { resolvePacing, zoomScale } from '../../src/pacing.ts';
-import { chooseCapture, initScriptSource, resolveOutput } from '../../src/recorder.ts';
+import { chooseCapture, initScriptSource, mergeScenario, resolveOutput, resolveShotsDir } from '../../src/recorder.ts';
 
 const ok = (raw: unknown) => validateScenario(raw);
 
@@ -56,6 +56,48 @@ describe('steps', () => {
   test('rejects two real actions in one step', () => {
     const { issues } = ok({ steps: [{ click: '#a', hover: '#b' }] });
     expect(issues[0]!.message).toContain('several actions');
+  });
+});
+
+describe('screenshots', () => {
+  test('parses the screenshot step and scenario fields', () => {
+    const { scenario, issues } = ok({
+      video: false,
+      screenshots: { dir: 'shots', failure: false },
+      steps: [{ screenshot: 'home' }, { screenshot: 'price.v2', selector: '.price', padding: 8, overlays: false, caption: 'Price', hold: 100 }, { screenshot: 'all', fullPage: true }],
+    });
+    expect(issues).toEqual([]);
+    expect(scenario!.steps[1]).toEqual({ name: 'screenshot', arg: 'price.v2', opts: { selector: '.price', padding: 8, overlays: false, caption: 'Price', hold: 100 } });
+  });
+
+  test('names must be file-safe, unique (login included) and not "failed"', () => {
+    const { issues } = ok({
+      login: { steps: [{ screenshot: 'a' }] },
+      steps: [{ screenshot: 'a' }, { screenshot: '../x' }, { screenshot: 'failed' }, { screenshot: 'b' }, { screenshot: 'b' }, { screenshot: 3 }],
+    });
+    expect(issues.map((i) => [i.path, i.message.split(' (')[0]])).toEqual([
+      ['steps[1].screenshot', 'screenshot name "../x" must be letters, digits, ".", "_" or "-"'],
+      ['steps[2].screenshot', 'screenshot name "failed" must be letters, digits, ".", "_" or "-"'],
+      ['steps[5].screenshot', 'screenshot needs a name, got number'],
+      ['steps[0].screenshot', 'screenshot name "a" is already used at login.steps[0].screenshot'],
+      ['steps[4].screenshot', 'screenshot name "b" is already used at steps[3].screenshot'],
+    ]);
+  });
+
+  test('selector and fullPage are exclusive; screenshots options are checked', () => {
+    const { issues } = ok({ screenshots: { dir: 1, folder: 'x' }, steps: [{ screenshot: 'x', selector: '.a', fullPage: true }] });
+    expect(issues.map((i) => i.message)).toEqual([
+      'dir must be a string, got number',
+      'unknown screenshots option "folder"; allowed: dir, failure',
+      'screenshot takes either selector or fullPage, not both',
+    ]);
+  });
+
+  test('shots go next to the video unless a dir is given; overrides merge screenshots', () => {
+    expect(resolveShotsDir(undefined, '/v/videos/demo.webm')).toBe('/v/videos');
+    expect(resolveShotsDir('/abs/shots', '/v/videos/demo.webm')).toBe('/abs/shots');
+    expect(mergeScenario({ name: 'n', screenshots: { failure: false } }, { screenshots: { dir: '/d' } })).toEqual({ name: 'n', screenshots: { failure: false, dir: '/d' } });
+    expect(mergeScenario({ name: 'n' }, { video: false })).toEqual({ name: 'n', video: false });
   });
 });
 
@@ -185,12 +227,13 @@ describe('setup options', () => {
     expect(() => initScriptSource({ path: '/nope/init.js' })).toThrow('initScript: file not found');
   });
 
-  test('chooseCapture: falls back to system ffmpeg, fails early without any', () => {
-    expect(chooseCapture({ bundled: true, system: null })).toEqual({ mode: 'screencast', ffmpeg: null });
+  test('chooseCapture: pipes into Playwright\'s ffmpeg, else the system one; fails early without any', () => {
+    expect(chooseCapture({ bundled: '/pw/ffmpeg', system: null })).toEqual({ mode: 'pipe', ffmpeg: '/pw/ffmpeg', system: null });
     expect(chooseCapture({ bundled: undefined, system: null }).mode).toBe('screencast');
-    expect(chooseCapture({ bundled: false, system: '/usr/bin/ffmpeg' })).toEqual({ mode: 'pipe', ffmpeg: '/usr/bin/ffmpeg' });
-    expect(chooseCapture({ hq: true, bundled: false, system: '/f' }).mode).toBe('hq');
-    expect(() => chooseCapture({ bundled: false, system: null })).toThrow('npx playwright install ffmpeg');
-    expect(() => chooseCapture({ mp4: true, bundled: true, system: null })).toThrow('mp4 output needs ffmpeg');
+    expect(chooseCapture({ bundled: null, system: '/usr/bin/ffmpeg' })).toEqual({ mode: 'pipe', ffmpeg: '/usr/bin/ffmpeg', system: '/usr/bin/ffmpeg' });
+    expect(chooseCapture({ hq: true, bundled: '/pw/ffmpeg', system: '/f' })).toEqual({ mode: 'hq', ffmpeg: '/f', system: '/f' });
+    expect(chooseCapture({ mp4: true, bundled: '/pw/ffmpeg', system: '/f' })).toEqual({ mode: 'pipe', ffmpeg: '/pw/ffmpeg', system: '/f' });
+    expect(() => chooseCapture({ bundled: null, system: null })).toThrow('npx playwright install ffmpeg');
+    expect(() => chooseCapture({ mp4: true, bundled: '/pw/ffmpeg', system: null })).toThrow('mp4 output needs ffmpeg');
   });
 });
