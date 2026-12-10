@@ -3,7 +3,7 @@ import { existsSync, writeFileSync } from 'node:fs';
 import { basename, extname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { formatIssues, formatOf, loadScenarioFile } from './scenario.ts';
+import { formatIssues, formatOf, loadScenarioFile, resolvePath } from './scenario.ts';
 import { SCENARIO_SPECS, STEP_ALIASES, STEP_SPECS } from './schema.ts';
 import { STARTER } from './starter.ts';
 
@@ -33,8 +33,13 @@ Options:
   --fps <n>            Frames per second (default 60)
   --mp4                Convert to H.264 .mp4 (needs ffmpeg)
   --hq                 High quality: q95 frames encoded with ffmpeg to H.264 .mp4 (needs ffmpeg)
+  --executable-path <path>  Browser binary to launch (overrides executablePath)
+  --channel <name>     Installed browser channel, e.g. chrome (overrides channel)
   -q, --quiet          Don't log steps
   -h, --help           Show this help
+
+Video: Playwright's ffmpeg (\`npx playwright install ffmpeg\`) or, when missing, the system ffmpeg
+(PATH or FFMPEG_PATH). On failure the partial video is kept as <out>.failed.webm.
 
 Exit codes: 0 ok, 1 recording failed, 2 usage error / invalid scenario.`,
   init: `Usage: cue init [name] [--force]
@@ -79,6 +84,8 @@ async function cmdRun(argv: string[]) {
       fps: { type: 'string' },
       mp4: { type: 'boolean' },
       hq: { type: 'boolean' },
+      'executable-path': { type: 'string' },
+      channel: { type: 'string' },
       quiet: { type: 'boolean', short: 'q' },
       help: { type: 'boolean', short: 'h' },
     },
@@ -105,6 +112,8 @@ async function cmdRun(argv: string[]) {
       fps: num('fps'),
       mp4: values.mp4,
       hq: values.hq,
+      executablePath: values['executable-path'] && resolvePath(values['executable-path']),
+      channel: values.channel,
     }).filter(([, v]) => v !== undefined),
   );
   const log = values.quiet ? undefined : (m: string) => process.stderr.write(`  › ${m}\n`);

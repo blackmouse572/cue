@@ -7,7 +7,7 @@ Use `cue` to record short evidence/demo videos of a UI change (for a ticket, PR 
 1. `cue init <ticket>-<slug>` → writes `<ticket>-<slug>.yml` (commented starter). Put it in `cue/` (or `scripts/cue/`) of the repo.
 2. Edit: set `url` (or `serve`), `viewport`, `steps`.
 3. `cue validate <file>.yml` → fix every issue (messages include line numbers and "did you mean").
-4. `cue run <file>.yml` → stdout is the absolute video path. Exit `1` = a step failed (message names the step; `<out>.failed.webm` holds the partial video), `2` = invalid scenario/usage.
+4. `cue run <file>.yml` → stdout is the absolute video path. Exit `1` = a step or phase failed (message names it, e.g. `step 3 (click …) failed` or `run failed: …`; `<out>.failed.webm` holds the partial video), `2` = invalid scenario/usage.
 5. Attach the path (or upload the file) to the ticket/PR.
 
 `cue steps` prints every step, option and top-level field — use it instead of guessing.
@@ -24,6 +24,8 @@ Use `cue` to record short evidence/demo videos of a UI change (for a ticket, PR 
 - Auth: use `login:` (steps run before recording, not shown) or `storageState:`. Never put real credentials in committed files — read them from a local, gitignored state file.
 - Cursor: leave the default (`macos`: arrow, hand over clickables) unless the product calls for a `dot` (touch/mobile demos). Use `cursor: false` on a step that only shows a result (`highlight`, `note`), so the cursor doesn't distract.
 - Zoom: zoom once into a working area (`zoom: 1.6`–`2`) and keep acting inside it. The camera follows the cursor, so don't `zoomOut`/re-zoom between neighbouring elements. `zoomOut` before showing the whole page again.
+- App needs a known state on load (cookie banner, onboarding flag, fixed date, no animations)? Use `initScript:` (JS run before the app, also during `login`), not a reload in the video.
+- No Playwright browser on the machine: `channel: chrome` or `executablePath:` (or `--channel` / `--executable-path`). Missing Playwright ffmpeg falls back to the system ffmpeg.
 - Run headless by default; `--headed` only to debug. `--speed 2` for a quick dry-run, then record at speed 1.
 
 ## Template

@@ -2,6 +2,7 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { chromium } from 'playwright';
 
 const root = resolve(import.meta.dir, '../..');
 const cli = join(root, 'src/cli.ts');
@@ -9,7 +10,11 @@ const tmp = mkdtempSync(join(tmpdir(), 'cue-test-'));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
 function cue(...args: string[]) {
-  const p = Bun.spawnSync(['bun', cli, ...args], { cwd: tmp, stdout: 'pipe', stderr: 'pipe' });
+  return cueEnv({}, ...args);
+}
+
+function cueEnv(env: Record<string, string>, ...args: string[]) {
+  const p = Bun.spawnSync([process.execPath, cli, ...args], { cwd: tmp, stdout: 'pipe', stderr: 'pipe', env: { ...process.env, ...env } });
   return { code: p.exitCode, out: p.stdout.toString().trim(), err: p.stderr.toString() };
 }
 
@@ -67,6 +72,48 @@ describe('cli', () => {
       expect(r.code).toBe(1);
       expect(r.err).toContain('step 2 (waitFor "#missing") failed');
       expect(existsSync(join(tmp, 'broken.failed.webm'))).toBe(true);
+    },
+    60_000,
+  );
+  test(
+    'run() error in a .ts scenario keeps the partial video, exit 1',
+    () => {
+      writeFileSync(
+        join(tmp, 'boom.ts'),
+        `export default { serve: ${JSON.stringify(join(root, 'examples/site'))}, url: '/', speed: 8, steps: [{ caption: 'hi' }], run: async () => { throw new Error('boom'); } };\n`,
+      );
+      const r = cue('run', 'boom.ts', '--quiet', '--out', join(tmp, 'boom.webm'));
+      expect(r.code).toBe(1);
+      expect(r.err).toContain('run failed: boom');
+      expect(r.err).toContain('boom.ts:1');
+      expect(existsSync(join(tmp, 'boom.failed.webm'))).toBe(true);
+    },
+    60_000,
+  );
+
+  test('executablePath that does not exist fails clearly', () => {
+    writeFileSync(join(tmp, 'exe.yml'), 'url: about:blank\nexecutablePath: ~/no-such-chrome\nsteps: []\n');
+    const r = cue('run', 'exe.yml', '--quiet');
+    expect(r.code).toBe(1);
+    expect(r.err).toContain('executablePath not found');
+  });
+
+  // Empty PLAYWRIGHT_BROWSERS_PATH = no bundled ffmpeg (or browser): --executable-path + system ffmpeg must still record.
+  test.skipIf(!Bun.which('ffmpeg'))(
+    'falls back to system ffmpeg when Playwright ffmpeg is missing',
+    () => {
+      const empty = mkdtempSync(join(tmpdir(), 'cue-pw-'));
+      const out = join(tmp, 'fallback.webm');
+      const env = { PLAYWRIGHT_BROWSERS_PATH: empty };
+      writeFileSync(join(tmp, 'fb.yml'), `serve: ${join(root, 'examples/site')}\nurl: /\nspeed: 8\nsteps:\n  - caption: hi\n`);
+      const r = cueEnv(env, 'run', 'fb.yml', '--quiet', '--out', out, '--executable-path', chromium.executablePath());
+      expect(r.err).toBe('');
+      expect(r.code).toBe(0);
+      expect(readFileSync(out).subarray(0, 4)).toEqual(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]));
+      const none = cueEnv({ ...env, PATH: '/nonexistent', FFMPEG_PATH: '' }, 'run', 'fb.yml', '--quiet', '--executable-path', chromium.executablePath());
+      expect(none.code).toBe(1);
+      expect(none.err).toContain('npx playwright install ffmpeg');
+      rmSync(empty, { recursive: true, force: true });
     },
     60_000,
   );

@@ -23,7 +23,7 @@ bunx playwright install chromium
 
 No build step: the `cue` bin is `src/cli.ts`, run by Bun directly. Optional standalone binary: `bun run compile` writes `dist/cue`.
 
-ffmpeg is only needed for `--mp4` and `--hq`.
+ffmpeg is only needed for `--mp4` and `--hq`, or as a fallback when Playwright's ffmpeg is not installed. No Playwright browser? Use an installed one: `executablePath:` / `channel: chrome` (or `--executable-path`, `--channel`).
 
 ## 1. Create a scenario
 
@@ -72,7 +72,7 @@ cue run brand.yml --speed 2 --headed    # quick dry run, browser visible
 cue run brand.yml -o videos/brand.mp4   # .mp4 implies --mp4 (needs ffmpeg)
 ```
 
-stdout is the absolute video path. Exit `1` means a step failed: the message names the step and `<out>.failed.webm` keeps what was recorded.
+stdout is the absolute video path. Exit `1` means a step (or phase, e.g. a `.ts` `run()`) failed: the message names it and `<out>.failed.webm` keeps what was recorded.
 
 ## Try the bundled example
 

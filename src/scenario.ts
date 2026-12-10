@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { basename, dirname, extname, resolve } from 'node:path';
+import { homedir } from 'node:os';
+import { basename, dirname, extname, join, resolve } from 'node:path';
 import { validateScenario, type Issue, type ScenarioData } from './schema.ts';
 
 export interface LoadedScenario {
@@ -101,7 +102,15 @@ export function loadScenarioFile(file: string): LoadedScenario & { ok: boolean }
   if (res.ok && res.data.serve) res.data = { ...res.data, serve: resolve(dirname(file), res.data.serve) };
   const c = res.data.cursor;
   if (res.ok && typeof c === 'object' && c.src && !/^(data|https?):/i.test(c.src)) res.data = { ...res.data, cursor: { ...c, src: resolve(dirname(file), c.src) } };
+  const init = res.data.initScript;
+  if (res.ok && typeof init === 'object') res.data = { ...res.data, initScript: { path: resolvePath(init.path, dirname(file)) } };
+  if (res.ok && res.data.executablePath) res.data = { ...res.data, executablePath: resolvePath(res.data.executablePath, dirname(file)) };
   return res;
+}
+
+/** Expand a leading `~` and resolve against `base` (default cwd). */
+export function resolvePath(p: string, base = process.cwd()) {
+  return resolve(base, p === '~' || p.startsWith('~/') ? join(homedir(), p.slice(1)) : p);
 }
 
 export function formatIssues(file: string, issues: Issue[]): string {
