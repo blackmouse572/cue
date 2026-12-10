@@ -4,7 +4,7 @@ Use `cue` to record short evidence/demo videos and screenshots of a UI change (f
 
 ## Workflow
 
-0. First time on a machine: `cue setup --check` (then `cue setup` if anything is missing).
+0. First time on a machine: `cue` missing? `bun add -g @blackmouse572/cue` (Bun >= 1.3; alias `cue-video`), or `bunx @blackmouse572/cue …` one-off. Then `cue setup --check` (and `cue setup` if anything is missing).
 1. `cue init <ticket>-<slug>` → writes `<ticket>-<slug>.yml` (commented starter). Put it in `cue/` (or `scripts/cue/`) of the repo.
 2. Edit: set `url` (or `serve`), `viewport`, `steps`.
 3. `cue validate <file>.yml` → fix every issue (messages include line numbers and "did you mean").

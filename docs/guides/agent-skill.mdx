@@ -10,7 +10,14 @@ npx skills add blackmouse572/cue                        # this project, pick age
 npx skills add blackmouse572/cue -g -a claude-code -y   # global, one agent, no prompts
 ```
 
-The skill expects the `cue` CLI on `PATH` (see [Quickstart](/quickstart)).
+The skill expects the `cue` CLI on `PATH`:
+
+```sh
+bun add -g @blackmouse572/cue           # global `cue` (alias `cue-video`)
+cue setup                               # once per machine: Chromium + ffmpeg
+```
+
+See [Quickstart](/quickstart) for other install options.
 
 ## Agent workflow
 

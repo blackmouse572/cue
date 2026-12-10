@@ -8,6 +8,11 @@ description: Scripted demo and evidence videos with a ghost cursor, zoom, callou
 - CLI first (`cue run demo.yml`), typed SDK second (`import { record } from '@blackmouse572/cue'`), one core.
 - Runtime: [Bun](https://bun.sh) + Playwright. ffmpeg is optional (`--mp4`, `--hq`).
 
+```sh
+bun add -g @blackmouse572/cue           # or one-off: bunx @blackmouse572/cue --help
+cue setup                               # once per machine: Chromium + ffmpeg
+```
+
 <Frame caption="Recorded with cue: callouts on the staged items, pick a device, type a message, highlight the transfers.">
   <video controls autoPlay muted loop playsInline src="/videos/send.mp4" />
 </Frame>

@@ -30,7 +30,7 @@ export default defineScenario({
 
 - `steps` run first, then `run(s)`.
 - `s.page` is the raw Playwright page; `s.click`, `s.highlight`, … mirror the YAML steps.
-- `import { defineScenario } from '@blackmouse572/cue'` must resolve: keep the file in a project that has cue as a dev dependency (`bun add -d github:blackmouse572/cue`), or run `bun link @blackmouse572/cue` in that folder.
+- `import { defineScenario } from '@blackmouse572/cue'` must resolve: keep the file in a project that has cue as a dev dependency (`bun add -d @blackmouse572/cue`).
 - Read secrets from env vars, never inline.
 
 ## record()

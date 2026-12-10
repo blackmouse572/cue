@@ -5,7 +5,7 @@ Use when YAML is not enough: seed data via API, loops, conditional steps, assert
 ## Rules
 
 - File `<name>.ts`; run the same way: `cue run <name>.ts` (CLI flags override its fields).
-- `import { defineScenario } from '@blackmouse572/cue'` must resolve: put the file in a project that has cue as a dev dependency (`bun add -d github:blackmouse572/cue`), or run `bun link @blackmouse572/cue` in that folder.
+- `import { defineScenario } from '@blackmouse572/cue'` must resolve: put the file in a project that has cue as a dev dependency (`bun add -d @blackmouse572/cue`).
 - Declarative steps go in `steps` (run first), imperative logic in `run(s)` (after `steps`). `s.page` is the raw Playwright page; `s.highlight`, `s.click`, … mirror the YAML steps (see `cue steps` for names/options).
 - Page state before the app loads (localStorage, stubbed `Date`, no animations): `initScript` (string, `{ path }` or a function), not `s.page.reload()`.
 - If `run()` throws, cue keeps `<out>.failed.webm` and prints `run failed: <msg>` + the failing line.
