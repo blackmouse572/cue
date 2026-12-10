@@ -4,7 +4,7 @@ import { basename, extname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import pkg from '../package.json' with { type: 'json' };
-import { formatIssues, formatOf, loadScenarioFile } from './scenario.ts';
+import { formatIssues, formatOf, loadScenarioFile, resolvePath } from './scenario.ts';
 import { SCENARIO_SPECS, STEP_ALIASES, STEP_SPECS } from './schema.ts';
 import { STARTER } from './starter.ts';
 
@@ -17,6 +17,7 @@ const HELP = {
   main: `cue ${VERSION} — scripted demo / evidence videos (ghost cursor, zoom, callouts, captions)
 
 Usage:
+  cue setup [--check]                               Install/check requirements (Chromium, ffmpeg)
   cue run <file.yml|file.json|file.ts> [options]   Record a scenario
   cue init [name] [--force]                         Write a commented starter scenario (<name>.yml)
   cue validate <file.yml|file.json>                 Check a scenario without recording
@@ -34,10 +35,24 @@ Options:
   --fps <n>            Frames per second (default 60)
   --mp4                Convert to H.264 .mp4 (needs ffmpeg)
   --hq                 High quality: q95 frames encoded with ffmpeg to H.264 .mp4 (needs ffmpeg)
+  --executable-path <path>  Browser binary to launch (overrides executablePath)
+  --channel <name>     Installed browser channel, e.g. chrome (overrides channel)
   -q, --quiet          Don't log steps
   -h, --help           Show this help
 
+Video: Playwright's ffmpeg (\`npx playwright install ffmpeg\`) or, when missing, the system ffmpeg
+(PATH or FFMPEG_PATH). On failure the partial video is kept as <out>.failed.webm.
+
 Exit codes: 0 ok, 1 recording failed, 2 usage error / invalid scenario.`,
+  setup: `Usage: cue setup [--check]
+
+Checks Bun, Playwright Chromium, Playwright ffmpeg and the system ffmpeg, then installs what is
+missing with cue's own Playwright (\`playwright install chromium ffmpeg\`). The system ffmpeg is
+never installed: the report prints the command for your OS.
+
+Options:
+  --check      Only check, install nothing (exit 1 when something required is missing)
+  -h, --help   Show this help`,
   init: `Usage: cue init [name] [--force]
 
 Writes <name>.yml (default demo.yml) with every step type commented. --force overwrites.`,
@@ -80,6 +95,8 @@ async function cmdRun(argv: string[]) {
       fps: { type: 'string' },
       mp4: { type: 'boolean' },
       hq: { type: 'boolean' },
+      'executable-path': { type: 'string' },
+      channel: { type: 'string' },
       quiet: { type: 'boolean', short: 'q' },
       help: { type: 'boolean', short: 'h' },
     },
@@ -106,6 +123,8 @@ async function cmdRun(argv: string[]) {
       fps: num('fps'),
       mp4: values.mp4,
       hq: values.hq,
+      executablePath: values['executable-path'] && resolvePath(values['executable-path']),
+      channel: values.channel,
     }).filter(([, v]) => v !== undefined),
   );
   const log = values.quiet ? undefined : (m: string) => process.stderr.write(`  › ${m}\n`);
@@ -132,6 +151,21 @@ async function cmdRun(argv: string[]) {
     if (e instanceof CueValidationError) fail(e.message, EXIT.usage);
     fail(e instanceof Error ? e.message : String(e), EXIT.failed);
   }
+}
+
+async function cmdSetup(argv: string[]) {
+  const { values } = parseArgs({ args: argv, options: { check: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } } });
+  if (values.help) return console.log(HELP.setup);
+  const { evaluate, formatRows, gatherFacts, installPlaywright } = await import('./setup.ts');
+  let facts = gatherFacts();
+  if (!values.check && (facts.chromium === false || facts.bundledFfmpeg === false)) {
+    process.stderr.write('Installing Playwright Chromium + ffmpeg...\n');
+    if (!installPlaywright()) fail('playwright install failed (see output above)', EXIT.failed);
+    facts = gatherFacts();
+  }
+  const { rows, ok } = evaluate(facts);
+  console.log(formatRows(rows));
+  if (!ok) fail(values.check ? 'missing requirements (run `cue setup` to install)' : 'missing requirements', EXIT.failed);
 }
 
 function cmdInit(argv: string[]) {
@@ -163,6 +197,8 @@ function cmdValidate(argv: string[]) {
 async function main(argv: string[]) {
   const [cmd, ...rest] = argv;
   switch (cmd) {
+    case 'setup':
+      return cmdSetup(rest);
     case 'run':
       return cmdRun(rest);
     case 'init':

@@ -1,8 +1,11 @@
 import { describe, expect, test } from 'bun:test';
-import { lineOf, loadScenarioText } from '../../src/scenario.ts';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { lineOf, loadScenarioFile, loadScenarioText, resolvePath } from '../../src/scenario.ts';
 import { validateScenario, type ScenarioData, type Step } from '../../src/schema.ts';
 import { resolvePacing, zoomScale } from '../../src/pacing.ts';
-import { resolveOutput } from '../../src/recorder.ts';
+import { chooseCapture, initScriptSource, resolveOutput } from '../../src/recorder.ts';
 
 const ok = (raw: unknown) => validateScenario(raw);
 
@@ -147,5 +150,47 @@ describe('options', () => {
     expect(resolveOutput('demo', undefined, false, true)).toMatchObject({ mp4: true });
     expect(resolveOutput('demo', undefined, true).path).toEndWith('videos/demo.mp4');
     expect(resolveOutput('demo', 'x/out.mp4').mp4).toBe(true);
+  });
+});
+
+describe('setup options', () => {
+  test('initScript, executablePath, channel validate', () => {
+    expect(ok({ steps: [], initScript: 'localStorage.x = 1', executablePath: '/bin/chrome', channel: 'chrome' }).issues).toEqual([]);
+    expect(ok({ steps: [], initScript: { path: 'init.js' } }).issues).toEqual([]);
+    expect(ok({ steps: [], initScript: () => {} }).issues).toEqual([]);
+    for (const bad of [1, { path: 1 }, { path: 'a.js', extra: true }, ['x']])
+      expect(ok({ steps: [], initScript: bad }).issues[0]).toMatchObject({ path: 'initScript' });
+    expect(ok({ steps: [], executablePath: 1 }).issues[0]!.message).toContain('must be a string');
+  });
+
+  test('loadScenarioFile resolves initScript.path and executablePath against the file; ~ is home', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cue-paths-'));
+    try {
+      const file = join(dir, 's.yml');
+      writeFileSync(file, 'initScript: { path: init.js }\nexecutablePath: bin/chrome\nsteps: []\n');
+      const { data } = loadScenarioFile(file);
+      expect(data.initScript).toEqual({ path: join(dir, 'init.js') });
+      expect(data.executablePath).toBe(join(dir, 'bin/chrome'));
+      expect(resolvePath('~/x', '/base')).toBe(join(homedir(), 'x'));
+      expect(resolvePath('/abs', '/base')).toBe('/abs');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('initScriptSource: string, function, file; wrapped to report throws', () => {
+    expect(initScriptSource('window.a = 1')).toContain('window.a = 1');
+    expect(initScriptSource('x')).toContain('__cueInitError');
+    expect(initScriptSource(() => 42)).toContain('42');
+    expect(() => initScriptSource({ path: '/nope/init.js' })).toThrow('initScript: file not found');
+  });
+
+  test('chooseCapture: falls back to system ffmpeg, fails early without any', () => {
+    expect(chooseCapture({ bundled: true, system: null })).toEqual({ mode: 'screencast', ffmpeg: null });
+    expect(chooseCapture({ bundled: undefined, system: null }).mode).toBe('screencast');
+    expect(chooseCapture({ bundled: false, system: '/usr/bin/ffmpeg' })).toEqual({ mode: 'pipe', ffmpeg: '/usr/bin/ffmpeg' });
+    expect(chooseCapture({ hq: true, bundled: false, system: '/f' }).mode).toBe('hq');
+    expect(() => chooseCapture({ bundled: false, system: null })).toThrow('npx playwright install ffmpeg');
+    expect(() => chooseCapture({ mp4: true, bundled: true, system: null })).toThrow('mp4 output needs ffmpeg');
   });
 });

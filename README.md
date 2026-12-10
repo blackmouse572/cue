@@ -3,7 +3,7 @@
 Lightweight scripted demo / evidence video recorder. Write a short scenario, `cue` plays it in Chromium and records a video with a **ghost cursor**, smooth **zoom**, **callouts**, **highlights** and **captions**.
 
 - CLI first (`cue run demo.yml`), typed SDK second (`import { record } from '@blackmouse572/cue'`) — one core.
-- Runtime: [Bun](https://bun.sh) + Playwright. That's the only dependency. ffmpeg is optional (`--mp4`, `--hq`).
+- Runtime: [Bun](https://bun.sh) + Playwright. That's the only dependency. ffmpeg is optional (`--mp4`, `--hq`, or when Playwright's own ffmpeg is not installed).
 
 | Zoom + callout + hand cursor | Camera follows the cursor | Highlight (dim) + callout, cursor hidden |
 | --- | --- | --- |
@@ -17,7 +17,7 @@ Requires [Bun](https://bun.sh) ≥ 1.3 (the package ships TypeScript run by Bun;
 bunx @blackmouse572/cue --help          # one-off
 bun add -g @blackmouse572/cue           # global: `cue` (alias `cue-video` if `cue` clashes)
 bun add -d @blackmouse572/cue           # per project (CLI + SDK)
-npx playwright install chromium         # once per machine
+cue setup                               # once per machine: Chromium + ffmpeg (cue setup --check = report only)
 ```
 
 No build step: the `cue` bin is `src/cli.ts`, run by Bun directly (`cue --help` starts in ~20 ms).
@@ -52,9 +52,13 @@ cue steps                         # every step, option and scenario field
 | `--fps <n>` | Frame rate (default 60) |
 | `--mp4` | Convert to H.264 mp4 (needs ffmpeg) |
 | `--hq` | JPEG q95 frames → x264 CRF 14 mp4 (needs ffmpeg) |
+| `--executable-path <path>` | Browser binary to launch (overrides `executablePath`) |
+| `--channel <name>` | Installed browser channel, e.g. `chrome` (overrides `channel`) |
 | `-q, --quiet` | Don't log steps |
 
-Exit codes: `0` ok (stdout = absolute video path), `1` recording failed (a `<out>.failed.webm` with what was recorded is kept), `2` usage error / invalid scenario.
+Exit codes: `0` ok (stdout = absolute video path), `1` recording failed (message names the step or phase; a `<out>.failed.webm` with what was recorded is kept, plus `.failed.mp4` with `--mp4`), `2` usage error / invalid scenario.
+
+Video is encoded by Playwright's ffmpeg (installed by `cue setup`). When it is missing, cue pipes frames into the system ffmpeg (`PATH` or `FFMPEG_PATH`) instead; with neither, `cue run` fails before launching.
 
 ## Scenario (YAML or JSON)
 
@@ -63,6 +67,9 @@ name: brand
 url: http://localhost:3000/account/brand   # opened before recording starts
 viewport: { width: 1440, height: 900 }
 # serve: ./dist                            # or serve a static dir; url/goto resolve against it
+# executablePath: ~/bin/chrome             # or channel: chrome — use an installed browser
+# initScript: |                            # runs in every page before the app (or { path: init.js })
+#   localStorage.setItem('cookie-consent', 'yes');
 # storageState: .auth/state.json           # reuse a logged-in session, or:
 login:                                     # runs first, NOT recorded; session carries over
   url: /login
@@ -131,7 +138,7 @@ The cursor and the camera are computed for every display frame with `requestAnim
 - **Callouts / highlights / captions** (following [Emil Kowalski's animation guidelines](https://github.com/emilkowalski/skills)): enter with opacity + scale (0.96 → 1, origin at the arrow tip) + a slight blur and translate from the anchor, using `cubic-bezier(0.23, 1, 0.32, 1)` over 260–320 ms. Exits are faster (160–180 ms). The highlight ring settles from 1.06x and the dim layer fades separately. Caption text changes crossfade. Notes and highlights follow their element every frame and auto-hide at the start of the next step. Captions persist (also across navigation) until replaced or cleared.
 - `hold` = how long to stay on the step (default: short, or longer when a note is shown). Selectors are Playwright selectors (CSS, `text=`, `role=`, `data-testid` …); the first match is used.
 
-Relative paths: `serve` is relative to the scenario file; `out` and `storageState` to the current directory.
+Relative paths: `serve`, `initScript.path` and `executablePath` are relative to the scenario file (`~` works); `out` and `storageState` to the current directory.
 
 ## SDK
 
@@ -165,9 +172,9 @@ test('brand', async ({ page }) => {
 });
 ```
 
-`.ts` scenarios (escape hatch for custom logic): `cue run demo.ts` imports the file with Bun. Either `export default defineScenario({ ..., steps, async run(s) { ... } })` (CLI flags override its fields) or call `record()` yourself.
+`.ts` scenarios (escape hatch for custom logic): `cue run demo.ts` imports the file with Bun. Either `export default defineScenario({ ..., steps, async run(s) { ... } })` (CLI flags override its fields) or call `record()` yourself. `initScript` also takes a function there (serialized, runs in the page; paths are relative to the current directory). If `run()` throws, the partial video is kept and the error says `run failed: …` with the failing line.
 
-Exports: `record`, `defineScenario`, `Stage`, `loadScenarioFile`, `validateScenario`, `STEP_SPECS`, `SCENARIO_SPECS`, types `Step`, `StepObject`, `StepOptions<N>`, `ScenarioData`, `Scenario`, `Pacing`, errors `CueValidationError`, `CueStepError`.
+Exports: `record`, `defineScenario`, `Stage`, `loadScenarioFile`, `validateScenario`, `STEP_SPECS`, `SCENARIO_SPECS`, types `Step`, `StepObject`, `StepOptions<N>`, `ScenarioData`, `Scenario`, `Pacing`, errors `CueValidationError`, `CueStepError`, `CueRunError` (`phase`: launch/login/setup/run/encode, `partialVideo`).
 
 ## Example
 
@@ -182,7 +189,7 @@ bun run demo        # → videos/demo.webm
 ## Develop
 
 ```sh
-bun install && bunx playwright install chromium
+bun install && bun src/cli.ts setup
 bun test            # unit (schema, geometry, pacing) + integration (CLI run, SDK, overlay)
 bun run typecheck
 ```

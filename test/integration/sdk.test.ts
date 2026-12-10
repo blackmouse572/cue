@@ -1,9 +1,9 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright';
-import { Stage, record } from '../../src/index.ts';
+import { CueRunError, Stage, record } from '../../src/index.ts';
 import { serveStatic } from '../../src/recorder.ts';
 
 const site = resolve(import.meta.dir, '../../examples/site');
@@ -126,6 +126,47 @@ describe('sdk', () => {
         await browser.close();
         server.stop(true);
       }
+    },
+    60_000,
+  );
+  test(
+    'initScript (string, file, function) runs before app scripts',
+    async () => {
+      const file = join(tmp, 'init.js');
+      writeFileSync(file, 'window.__fromFile = document.readyState;');
+      const base = { serve: site, url: '/', speed: 8, viewport: { width: 800, height: 600 }, steps: [] };
+      const seen: unknown[] = [];
+      const check = async (s: Stage) => void seen.push(await s.page.evaluate(() => [(window as any).__fromInit, localStorage.getItem('flag')]));
+      await record({ ...base, out: join(tmp, 'i1.webm'), initScript: "window.__fromInit = document.readyState; localStorage.setItem('flag', 'on');" }, check);
+      await record({ ...base, out: join(tmp, 'i2.webm'), initScript: { path: file } }, async (s) => void seen.push(await s.page.evaluate(() => (window as any).__fromFile)));
+      await record({ ...base, out: join(tmp, 'i3.webm'), initScript: () => ((window as any).__fromInit = 'fn') }, check);
+      expect(seen).toEqual([['loading', 'on'], 'loading', ['fn', null]]);
+    },
+    60_000,
+  );
+
+  test(
+    'run() throwing keeps the partial video and names the phase',
+    async () => {
+      const out = join(tmp, 'boom.webm');
+      const err = await record({ serve: site, url: '/', out, speed: 8, steps: [{ caption: 'hi' }] }, async () => {
+        throw new Error('boom');
+      }).catch((e) => e);
+      expect(err).toBeInstanceOf(CueRunError);
+      expect(err).toMatchObject({ phase: 'run', partialVideo: join(tmp, 'boom.failed.webm') });
+      expect(err.message).toStartWith('run failed: boom');
+      expect(statSync(join(tmp, 'boom.failed.webm')).size).toBeGreaterThan(1000);
+      expect(existsSync(out)).toBe(false);
+    },
+    60_000,
+  );
+
+  test(
+    'initScript that throws fails in setup',
+    async () => {
+      const err = await record({ serve: site, url: '/', out: join(tmp, 'bad-init.webm'), steps: [], initScript: "throw new Error('nope')" }).catch((e) => e);
+      expect(err).toMatchObject({ name: 'CueRunError', phase: 'setup' });
+      expect(err.message).toContain('initScript threw: Error: nope');
     },
     60_000,
   );

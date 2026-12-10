@@ -17,7 +17,7 @@ The skill expects the `cue` CLI on `PATH` (see [Quickstart](/quickstart)).
 1. `cue init <ticket>-<slug>` writes `<ticket>-<slug>.yml`. Keep scenarios in a scratch folder or a `cue/` folder of the repo.
 2. Set `url` (or `serve`), `viewport`, `steps`.
 3. `cue validate <file>.yml` and fix every issue.
-4. `cue run <file>.yml` prints the absolute video path. Exit `1` = a step failed (`<out>.failed.webm` holds the partial video), `2` = invalid scenario or usage.
+4. `cue run <file>.yml` prints the absolute video path. Exit `1` = a step or phase failed (`<out>.failed.webm` holds the partial video), `2` = invalid scenario or usage.
 5. Attach the path (or upload the file) to the ticket or PR.
 
 `cue steps` prints every step, option and top-level field: agents should use it instead of guessing.
@@ -33,6 +33,7 @@ The skill expects the `cue` CLI on `PATH` (see [Quickstart](/quickstart)).
 - Outputs go to `videos/<name>.webm`. Use `--mp4` when the target (Jira, Slack, GitHub) needs mp4. Don't commit videos.
 - Use `cursor: false` on result-only steps (`highlight`, `note`).
 - Zoom once into a working area (`zoom: 1.6`–`2`) and keep acting inside it; `zoomOut` before showing the whole page.
+- App state on load (cookie banner, flags, fixed `Date`): `initScript:`, not a visible reload.
 - Run headless by default; `--headed` only to debug. `--speed 2` for a dry run, then record at speed 1.
 
 The full guide for agents is [`docs/AGENTS.md`](https://github.com/blackmouse572/cue/blob/main/docs/AGENTS.md).

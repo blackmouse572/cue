@@ -36,7 +36,7 @@ jobs:
 
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
-      - run: bunx playwright install --with-deps chromium
+      - run: bunx playwright install --with-deps chromium ffmpeg
       - run: bun test
 
       - name: Check tag matches package.json version
