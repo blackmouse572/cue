@@ -1,0 +1,28 @@
+{
+  "$schema": "https://context7.com/schema/docs7.json",
+  "theme": "mint",
+  "name": "cue",
+  "colors": {
+    "primary": "#F59E0B"
+  },
+  "navigation": {
+    "groups": [
+      {
+        "group": "Get started",
+        "pages": ["index", "quickstart"]
+      },
+      {
+        "group": "Reference",
+        "pages": ["reference/scenario", "reference/steps", "reference/cli"]
+      },
+      {
+        "group": "Guides",
+        "pages": ["guides/typescript", "guides/auth", "guides/agent-skill"]
+      },
+      {
+        "group": "Recipes",
+        "pages": ["recipes/ticket-evidence", "recipes/before-after", "recipes/demo", "recipes/bug-repro"]
+      }
+    ]
+  }
+}

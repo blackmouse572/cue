@@ -1,0 +1,29 @@
+---
+title: Before / after
+description: Two videos with identical steps, so the only difference is the change.
+---
+
+1. Write one scenario. Only `out` (and maybe `url`) differ between runs; never edit steps between runs.
+2. Before: run against the base (base branch checkout, or the deployed environment before merge).
+
+   ```sh
+   cue run x.yml -o videos/x-before.mp4
+   ```
+
+3. After: run against the fix branch (its dev server or preview environment).
+
+   ```sh
+   cue run x.yml -o videos/x-after.mp4
+   ```
+
+4. To label each side, copy to `x-before.yml` / `x-after.yml` differing only in a `BEFORE —` / `AFTER —` caption prefix.
+5. Same `viewport`, same data, same account on both runs.
+6. Selectors must exist on both versions. If the fix changes the DOM, target a parent that exists on both.
+
+## Side by side
+
+```sh
+ffmpeg -i x-before.mp4 -i x-after.mp4 -filter_complex hstack=inputs=2 x-side-by-side.mp4
+```
+
+Both inputs need the same height and fps; they do when `viewport` and `fps` are identical.

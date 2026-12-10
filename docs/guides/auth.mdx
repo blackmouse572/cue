@@ -1,0 +1,51 @@
+---
+title: Auth
+description: Record pages behind sign-in without showing the sign-in.
+---
+
+Two options; both keep the sign-in out of the video.
+
+## login block
+
+`login` is a mapping with an optional `url` and `steps`. The steps run before recording, in their own context; the session carries over. Use `fill` (instant).
+
+```yaml
+login:
+  url: /sign-in
+  steps:
+    - fill: input[name=email]
+      text: "<from local secret>"
+    - fill: input[name=password]
+      text: "<from local secret>"
+    - click: "role=button[name=\"Sign in\"]"
+    - waitFor: "[data-testid=dashboard]"
+```
+
+YAML can't read env vars. For secrets prefer `storageState`, or a [TypeScript scenario](/guides/typescript) reading `process.env`.
+
+## storageState
+
+Reuse a saved Playwright session (cookies and localStorage).
+
+1. Save it once, signing in by hand:
+
+   ```sh
+   bunx playwright open --save-storage=.auth/<env>-<role>.json <url>
+   ```
+
+2. Point the scenario at it (path relative to the current directory):
+
+   ```yaml
+   storageState: .auth/staging-admin.json
+   ```
+
+3. Keep `.auth/` gitignored. Re-save when the session expires (a redirect to sign-in means it expired).
+
+## Tips
+
+- One state file per environment and role (admin vs customer).
+- Many apps rate-limit sign-in: save a storageState once and reuse it instead of looping `login:` runs.
+
+<Warning>
+Never put real credentials in committed scenario files or in reports.
+</Warning>

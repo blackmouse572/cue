@@ -1,0 +1,58 @@
+---
+title: CLI reference
+description: cue run, init, validate and steps.
+---
+
+```text
+cue run <file.yml|file.json|file.ts> [options]   Record a scenario
+cue init [name] [--force]                         Write a commented starter scenario (<name>.yml)
+cue validate <file.yml|file.json>                 Check a scenario without recording
+cue steps                                         List steps, options and scenario fields
+```
+
+Run `cue <command> --help` for command options.
+
+## cue run
+
+Records the scenario in Chromium and prints the output video path.
+
+| Option | Description |
+| --- | --- |
+| `-o, --out <path>` | Output file (default `videos/<name>.webm`; `.mp4` implies `--mp4`) |
+| `--headed` | Show the browser window |
+| `--speed <n>` | Pacing multiplier (2 = twice as fast) |
+| `--fps <n>` | Frames per second (default 60) |
+| `--mp4` | Convert to H.264 `.mp4` (needs ffmpeg) |
+| `--hq` | High quality: q95 frames encoded with ffmpeg to H.264 `.mp4` (needs ffmpeg) |
+| `-q, --quiet` | Don't log steps |
+| `-h, --help` | Show help |
+
+Flags override the scenario's fields.
+
+Exit codes:
+
+| Code | Meaning |
+| --- | --- |
+| `0` | OK. stdout is the absolute video path. |
+| `1` | Recording failed. The message names the step; `<out>.failed.webm` keeps what was recorded. |
+| `2` | Usage error or invalid scenario. |
+
+## cue init
+
+```sh
+cue init [name] [--force]
+```
+
+Writes `<name>.yml` (default `demo.yml`) with every step type commented. `--force` overwrites.
+
+## cue validate
+
+```sh
+cue validate <file.yml|file.json>
+```
+
+Validates fields, steps and options and prints issues with line numbers. Exit code `0` when valid, `2` when not.
+
+## cue steps
+
+Prints every step, option and scenario field of the installed version. See [Steps reference](/reference/steps) and [Scenario reference](/reference/scenario).

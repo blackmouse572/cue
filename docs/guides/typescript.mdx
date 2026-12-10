@@ -1,0 +1,85 @@
+---
+title: TypeScript scenarios
+description: Use the SDK for loops, API calls and assertions, or inside Playwright tests.
+---
+
+YAML covers most videos. Use TypeScript when you need seeded data, API calls, loops, conditional steps or assertions.
+
+## .ts scenarios
+
+`cue run demo.ts` imports the file with Bun. Either default-export a scenario with `defineScenario` (CLI flags override its fields), or call `record()` yourself.
+
+```ts seeded-order.ts
+import { defineScenario } from 'cue';
+
+export default defineScenario({
+  name: 'PROJ-123-seeded-order',
+  url: 'http://localhost:3000/admin/orders',
+  viewport: { width: 1440, height: 900 },
+  steps: [{ caption: 'Seeded order shows in the list' }],
+  async run(s) {
+    await fetch('http://localhost:3000/api/seed/order', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${process.env.SEED_TOKEN}` },
+    });
+    await s.page.reload();
+    await s.highlight('[data-testid=order-row]:first-child', { note: 'New order' });
+  },
+});
+```
+
+- `steps` run first, then `run(s)`.
+- `s.page` is the raw Playwright page; `s.click`, `s.highlight`, … mirror the YAML steps.
+- `import { defineScenario } from 'cue'` must resolve: keep the file in a project that has cue as a dev dependency (`bun add -d github:blackmouse572/cue`), or run `bun link cue` in that folder.
+- Read secrets from env vars, never inline.
+
+## record()
+
+```ts
+import { record } from 'cue';
+
+// 1. Scenario object (same schema and types as YAML)
+const path = await record({
+  url: 'http://localhost:3000',
+  out: 'videos/brand.webm',
+  viewport: { width: 1440, height: 900 },
+  steps: [{ caption: 'Change brand colour' }, { click: '[data-testid=primary]', zoom: 1.8, note: 'Pick primary' }, 'zoomOut'],
+});
+
+// 2. Step callback (selectors or Playwright Locators)
+await record({ url: 'http://localhost:3000', out: 'videos/brand.webm' }, async (s) => {
+  await s.caption('Change brand colour to white');
+  await s.goto('/account/brand');
+  await s.click(s.page.getByTestId('primary-colour'), { zoom: 1.8, note: 'Pick primary' });
+  await s.type('input[name=hex]', '#FFFFFF');
+  await s.highlight('.price', { note: 'Price keeps default colour', hold: 2000 });
+  await s.zoomOut();
+  await s.pause(1000);
+});
+```
+
+`record()` resolves to the video path.
+
+## Inside Playwright tests
+
+Decorate an existing page; the video is handled by Playwright's own `recordVideo`.
+
+```ts
+import { Stage } from 'cue';
+
+test('brand', async ({ page }) => {
+  const s = await Stage.attach(page, { speed: 1.5 });
+  await page.goto('/account/brand');
+  await s.click('[data-testid=save]', { note: 'Save' });
+});
+```
+
+Cursor options work the same way: `record({ cursor: { style: 'dot', clickEffect: 'pulse' } })` or `Stage.attach(page, { cursor: { ... } })`.
+
+<Note>
+The package ships TypeScript sources and uses Bun APIs, so it runs under Bun only (not Node).
+</Note>
+
+## Exports
+
+`record`, `defineScenario`, `Stage`, `loadScenarioFile`, `validateScenario`, `STEP_SPECS`, `SCENARIO_SPECS`, types `Step`, `StepObject`, `StepOptions<N>`, `ScenarioData`, `Scenario`, `Pacing`, errors `CueValidationError`, `CueStepError`.
