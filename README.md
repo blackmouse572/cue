@@ -5,9 +5,9 @@ Lightweight scripted demo / evidence video recorder. Write a short scenario, `cu
 - CLI first (`cue run demo.yml`), typed SDK second (`import { record } from 'cue'`) — one core.
 - Runtime: [Bun](https://bun.sh) + Playwright. That's the only dependency. ffmpeg is optional (`--mp4`, `--hq`).
 
-| Zoom + callout + caption | Highlight (dim) + callout |
-| --- | --- |
-| ![zoom](docs/img/zoom-callout.jpg) | ![highlight](docs/img/highlight.jpg) |
+| Zoom + callout + hand cursor | Camera follows the cursor | Highlight (dim) + callout, cursor hidden |
+| --- | --- | --- |
+| ![zoom](docs/img/zoom-callout.jpg) | ![follow](docs/img/camera-follow.jpg) | ![highlight](docs/img/highlight.jpg) |
 
 ## Install
 
@@ -35,7 +35,7 @@ cue steps                         # every step, option and scenario field
 | `-o, --out <path>` | Output file (default `videos/<name>.webm`; `.mp4` implies `--mp4`) |
 | `--headed` | Show the browser |
 | `--speed <n>` | Pacing multiplier (2 = twice as fast) |
-| `--fps <n>` | Frame rate (default 25, hq 30) |
+| `--fps <n>` | Frame rate (default 60) |
 | `--mp4` | Convert to H.264 mp4 (needs ffmpeg) |
 | `--hq` | JPEG q95 frames → x264 CRF 14 mp4 (needs ffmpeg) |
 | `-q, --quiet` | Don't log steps |
@@ -79,23 +79,42 @@ Each list item has exactly one step key (its value is the main argument) plus op
 | Step | Argument | Options |
 | --- | --- | --- |
 | `goto` | URL (relative to `url`/`baseUrl`) | `waitUntil` |
-| `click`, `hover` | selector | `zoom`, `note`, `placement`, `caption`, `hold` |
-| `type` | selector | `text` (required), `clear`, `delay`, `zoom`, `note`, … |
+| `click`, `hover` | selector | `zoom`, `note`, `placement`, `caption`, `cursor`, `hold` |
+| `type` | selector | `text` (required), `clear`, `delay`, `zoom`, `note`, `cursor`, … |
 | `fill` | selector | `text` — instant, no cursor (login/setup) |
 | `press` | key, e.g. `Enter` | `caption`, `hold` |
 | `highlight` | selector | `dim` (default true), `zoom`, `note`, `placement`, … |
 | `note` (alias `callout`) | selector | `text` (required), `zoom`, `placement`, … |
 | `caption` | text, or `null` to clear | `hold` |
-| `zoom` | selector | `scale` (default 1.8) |
+| `zoom` | selector | `scale` (default 1.8), `cursor` |
 | `zoomOut` | — | `hold` |
 | `pause` | ms (not scaled by speed) | |
 | `scroll` | selector, or pixels (negative = up) | |
 | `waitFor` | selector | `state`, `timeout` |
 
-Behaviour:
-- **Cursor** glides (eased, distance-scaled) to the element centre before `click`/`hover`/`type`; clicks ripple. The real mouse follows, so hover styles trigger.
-- **Zoom** scales `<body>` with a CSS transform around the target (clamped so no empty edges show), stays until `zoomOut`, the next `zoom`, a `goto`, or a step whose target is off-screen. Fixed headers are compensated; `zoomOut` restores the body's original inline style exactly.
-- **Notes/highlights** follow their element every frame and auto-hide at the start of the next step. **Captions** persist (also across navigation) until replaced or cleared.
+`cursor: false` on a step hides the cursor for that step only (it fades back on the next one).
+
+### Cursor
+
+```yaml
+cursor:
+  style: macos        # macos (arrow → hand over clickables, default) | pointer (arrow only) | dot | custom
+  src: ./cursor.svg   # custom image (.svg/.png, relative to the scenario file, or a data: URL)
+  size: 26            # px (dot default 20)
+  hotspot: [3, 2]     # click point inside the image at `size` (default: arrow tip / dot centre / [0, 0])
+  color: "#111"       # arrow / dot fill
+  clickEffect: ripple # ripple | pulse | none
+# cursor: false       # no cursor at all
+```
+
+SDK: `record({ cursor: { style: 'dot', clickEffect: 'pulse' } })` or `Stage.attach(page, { cursor: { ... } })`.
+
+### Motion
+
+The cursor and the camera are computed for every display frame with `requestAnimationFrame` (not CSS transitions) and recorded at 60 fps by default. Overlays use WAAPI with strong ease-out curves.
+- **Cursor**: a Motion-style spring follower (analytic, slightly underdamped: natural acceleration, a small settle before the click) along a gentle arc, retargeted every frame if the element moves. Press-down scale + ripple/pulse on click. With `style: macos` it turns into a hand over clickable elements. While zoomed, the cursor scales with the camera and rides with the content.
+- **Zoom camera**: critically damped springs on scale and focus (`visualDuration` = `pacing.zoom`, 0.5 s). The focus is pre-aimed at 1x so the zoom scales straight toward the target. While zoomed, the camera pans to follow the cursor when the next target leaves the middle of the view, without zooming out. Stays zoomed until `zoomOut`, the next `zoom`, a `goto`, or a target that is off the page's viewport. `position: fixed` elements are re-compensated on every frame and scroll (no drift), and `zoomOut` restores the body's inline style exactly.
+- **Callouts / highlights / captions** (following [Emil Kowalski's animation guidelines](https://github.com/emilkowalski/skills)): enter with opacity + scale (0.96 → 1, origin at the arrow tip) + a slight blur and translate from the anchor, using `cubic-bezier(0.23, 1, 0.32, 1)` over 260–320 ms. Exits are faster (160–180 ms). The highlight ring settles from 1.06x and the dim layer fades separately. Caption text changes crossfade. Notes and highlights follow their element every frame and auto-hide at the start of the next step. Captions persist (also across navigation) until replaced or cleared.
 - `hold` = how long to stay on the step (default: short, or longer when a note is shown). Selectors are Playwright selectors (CSS, `text=`, `role=`, `data-testid` …); the first match is used.
 
 Relative paths: `serve` is relative to the scenario file; `out` and `storageState` to the current directory.
@@ -154,12 +173,12 @@ bun test            # unit (schema, geometry, pacing) + integration (CLI run, SD
 bun run typecheck
 ```
 
-How it works: `src/overlay.ts` is one function stringified into an init script (`context.addInitScript`), mounting a shadow-root `<cue-overlay>` as a sibling of `<body>` (so zoom never scales it) and exposing `window.__cue`. `src/stage.ts` drives steps; `src/recorder.ts` records with Playwright's `page.screencast` (started after the first page loads, so no blank frames). Pure math (`src/geometry.ts`) is shared by Node and the page.
+How it works: `src/overlay.ts` is one function stringified into an init script (`context.addInitScript`), mounting a shadow-root `<cue-overlay>` as a sibling of `<body>` (so zoom never scales it) and exposing `window.__cue`. `src/stage.ts` drives steps; `src/recorder.ts` records with Playwright's `page.screencast` (started after the first page loads, so no blank frames). Pure math is shared by Node and the page: `src/geometry.ts` (camera, callout placement, arc), `src/spring.ts` (Motion-style analytic springs: physics or `visualDuration`/`bounce`, rest thresholds, follower with velocity-preserving retarget) and `src/easing.ts` (`cubicBezier`). See [NOTICE](NOTICE) for attributions.
 
 ## Limitations
 
 - Bun runtime: the package ships TypeScript sources and uses Bun APIs (`Bun.YAML`, `Bun.serve`, `Bun.which`); Node/`@playwright/test` under Node can't import it yet.
 - Chromium only. `--hq` frames are at viewport (CSS-pixel) size — headless screencast doesn't deliver device-pixel frames.
-- Zoom transforms `<body>`: fixed elements are compensated at zoom time, but scrolling while zoomed drifts them; pages that render into `<html>` outside `<body>` aren't zoomed.
+- Zoom transforms `<body>`: pages that render into `<html>` outside `<body>` aren't zoomed, and `position: fixed` elements that already have a CSS `translate` aren't compensated.
 - Notes/highlights track one element each; shadow-DOM-only overlays of the page can sit above the dim layer.
 - YAML line numbers are best-effort for block style (flow-style YAML and JSON report paths only).

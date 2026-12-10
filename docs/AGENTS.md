@@ -22,6 +22,8 @@ Use `cue` to record short evidence/demo videos of a UI change (for a ticket, PR 
 - Wait for app state, not time: `waitFor: ".toast"` instead of long `pause`.
 - Outputs go to `videos/<name>.webm` (gitignored). Use `--mp4` when the target (Jira, Slack, GitHub) needs mp4. Don't commit videos.
 - Auth: use `login:` (steps run before recording, not shown) or `storageState:`. Never put real credentials in committed files — read them from a local, gitignored state file.
+- Cursor: leave the default (`macos`: arrow, hand over clickables) unless the product calls for a `dot` (touch/mobile demos). Use `cursor: false` on a step that only shows a result (`highlight`, `note`), so the cursor doesn't distract.
+- Zoom: zoom once into a working area (`zoom: 1.6`–`2`) and keep acting inside it. The camera follows the cursor, so don't `zoomOut`/re-zoom between neighbouring elements. `zoomOut` before showing the whole page again.
 - Run headless by default; `--headed` only to debug. `--speed 2` for a quick dry-run, then record at speed 1.
 
 ## Template
