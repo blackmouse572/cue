@@ -4,6 +4,7 @@ description: cue run, init, validate and steps.
 ---
 
 ```text
+cue setup [--check]                               Install/check requirements (Chromium, ffmpeg)
 cue run <file.yml|file.json|file.ts> [options]   Record a scenario
 cue init [name] [--force]                         Write a commented starter scenario (<name>.yml)
 cue validate <file.yml|file.json>                 Check a scenario without recording
@@ -31,7 +32,7 @@ Records the scenario in Chromium and prints the output video path.
 
 Flags override the scenario's fields.
 
-Video is encoded by Playwright's ffmpeg (`npx playwright install ffmpeg`). When it is missing, cue pipes frames into the system ffmpeg (`PATH` or `FFMPEG_PATH`); with neither, `cue run` fails before launching the browser.
+Video is encoded by Playwright's ffmpeg (installed by `cue setup`). When it is missing, cue pipes frames into the system ffmpeg (`PATH` or `FFMPEG_PATH`); with neither, `cue run` fails before launching the browser.
 
 Exit codes:
 
@@ -40,6 +41,15 @@ Exit codes:
 | `0` | OK. stdout is the absolute video path. |
 | `1` | Recording failed. The message names the step or phase (`launch`, `login`, `setup`, `run`, `encode`); `<out>.failed.webm` keeps what was recorded (plus `.failed.mp4` with `--mp4`). |
 | `2` | Usage error or invalid scenario. |
+
+## cue setup
+
+```sh
+cue setup            # check, then install what is missing
+cue setup --check    # check only; exit 1 when something required is missing
+```
+
+Checks Bun (>= 1.3), Playwright Chromium, Playwright ffmpeg and the system ffmpeg, and prints one `ok` / `warn` / `missing` line each. Missing Chromium/ffmpeg are installed with cue's own Playwright (`playwright install chromium ffmpeg`, no global install). The system ffmpeg (for `--mp4`/`--hq`, and the fallback encoder) is never installed: the report prints the command for your OS (`brew` / `apt` / `winget`).
 
 ## cue init
 

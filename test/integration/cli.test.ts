@@ -117,4 +117,15 @@ describe('cli', () => {
     },
     60_000,
   );
+  test('setup --check reports a table; exit 1 when browsers are missing', () => {
+    const r = cue('setup', '--check');
+    expect(r.out).toContain('bun');
+    expect(r.out).toContain('ffmpeg (playwright)');
+    const empty = mkdtempSync(join(tmpdir(), 'cue-pw-'));
+    const miss = cueEnv({ PLAYWRIGHT_BROWSERS_PATH: empty }, 'setup', '--check');
+    rmSync(empty, { recursive: true, force: true });
+    expect(miss.code).toBe(1);
+    expect(miss.out).toMatch(/missing\s+chromium/);
+    expect(miss.err).toContain('run `cue setup` to install');
+  });
 });

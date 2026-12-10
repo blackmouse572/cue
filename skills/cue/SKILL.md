@@ -9,12 +9,12 @@ description: Record short evidence/demo videos of a web UI flow (ghost cursor, s
 
 ## Install (once per machine)
 
-Check first: `cue --help`. If missing, needs [Bun](https://bun.sh) >= 1.3:
+Check first: `cue setup --check` (prints ok/missing; run `cue setup` to install). If `cue` is missing, needs [Bun](https://bun.sh) >= 1.3:
 
 ```sh
 git clone https://github.com/blackmouse572/cue && cd cue
 bun install && bun link          # global `cue` command
-bunx playwright install chromium
+cue setup                        # Chromium + ffmpeg; `cue setup --check` reports only
 cue --help
 ```
 

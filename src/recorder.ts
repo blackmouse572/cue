@@ -86,17 +86,20 @@ export function ffmpegPath(): string | null {
   return Bun.which('ffmpeg');
 }
 
-/** Whether Playwright's own ffmpeg (used by page.screencast) is installed; undefined when it can't be told. */
-export function playwrightFfmpeg(): boolean | undefined {
+/** Whether a Playwright-managed executable (chromium, ffmpeg…) is installed; undefined when it can't be told. */
+export function playwrightInstalled(name: 'chromium' | 'chromium-headless-shell' | 'ffmpeg'): boolean | undefined {
   try {
-    // NOTE: internal registry API; any failure means "unknown" and screencast is tried as usual.
+    // NOTE: internal registry API; any failure means "unknown" and Playwright is tried as usual.
     const { registry } = createRequire(import.meta.url)('playwright-core/lib/coreBundle').registry;
-    const path: string | undefined = registry.findExecutable('ffmpeg').executablePath();
+    const path: string | undefined = registry.findExecutable(name)?.executablePath();
     return path ? existsSync(path) : undefined;
   } catch {
     return undefined;
   }
 }
+
+/** Playwright's own ffmpeg, used by page.screencast. */
+export const playwrightFfmpeg = () => playwrightInstalled('ffmpeg');
 
 export type Capture = { mode: 'screencast' | 'pipe' | 'hq'; ffmpeg: string | null };
 

@@ -13,7 +13,7 @@ Lightweight scripted demo / evidence video recorder. Write a short scenario, `cu
 
 ```sh
 bun add -d github:blackmouse572/cue     # or: bun link (from a clone), then `bun link cue`
-bunx playwright install chromium        # once per machine
+bunx cue setup                          # once per machine: Chromium + ffmpeg (cue setup --check = report only)
 bunx cue --help
 ```
 
@@ -55,7 +55,7 @@ cue steps                         # every step, option and scenario field
 
 Exit codes: `0` ok (stdout = absolute video path), `1` recording failed (message names the step or phase; a `<out>.failed.webm` with what was recorded is kept, plus `.failed.mp4` with `--mp4`), `2` usage error / invalid scenario.
 
-Video is encoded by Playwright's ffmpeg (`npx playwright install ffmpeg`). When it is missing, cue pipes frames into the system ffmpeg (`PATH` or `FFMPEG_PATH`) instead; with neither, `cue run` fails before launching.
+Video is encoded by Playwright's ffmpeg (installed by `cue setup`). When it is missing, cue pipes frames into the system ffmpeg (`PATH` or `FFMPEG_PATH`) instead; with neither, `cue run` fails before launching.
 
 ## Scenario (YAML or JSON)
 
@@ -186,7 +186,7 @@ bun run demo        # → videos/demo.webm
 ## Develop
 
 ```sh
-bun install && bunx playwright install chromium
+bun install && bun src/cli.ts setup
 bun test            # unit (schema, geometry, pacing) + integration (CLI run, SDK, overlay)
 bun run typecheck
 ```
