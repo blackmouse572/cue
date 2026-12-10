@@ -1,0 +1,19 @@
+# Changelog
+
+## 0.2.0
+
+- `screenshot` step and `s.screenshot()` SDK API: PNGs at chosen moments, paths printed after the video path (#7).
+- `--no-video`: screenshots only, no recording, faster pacing (#7).
+- `runScenario` documented; agent skill uses screenshots instead of ffmpeg frame grabs (#7).
+- Fix: notes, clicks and cursor right after a zoom no longer freeze in the video: zoom snaps at the end, capture keep-alive after long camera moves (#8).
+- Demo videos (send flow, settings walkthrough) in README and docs (#6).
+- Install from npm: `bunx @blackmouse572/cue` / `bun add -g @blackmouse572/cue`; MIT `LICENSE` file.
+
+## 0.1.0
+
+- Core recorder, SDK (`record`, `defineScenario`) and CLI (`run`, `validate`, `init`, `steps`) on Bun + Playwright: ghost cursor, spring zoom/camera, callouts, highlights, captions (#1).
+- Agent skill `skills/cue`, installable with `npx skills add blackmouse572/cue` (#2).
+- Docs7 docs site in `docs/` (#3).
+- `initScript`, `executablePath` / `channel`, system ffmpeg fallback, partial video kept on `run()` errors (#4).
+- `cue setup`: check and install Chromium + ffmpeg (#4).
+- npm publishing via GitHub Actions with provenance (#5).

@@ -12,15 +12,14 @@ description: Record short evidence/demo videos and screenshots of a web UI flow 
 Check first: `cue setup --check` (prints ok/missing; run `cue setup` to install). If `cue` is missing, needs [Bun](https://bun.sh) >= 1.3:
 
 ```sh
-git clone https://github.com/blackmouse572/cue && cd cue
-bun install && bun link          # global `cue` command
+bun add -g @blackmouse572/cue    # global `cue` (alias `cue-video` if `cue` clashes)
 cue setup                        # Chromium + ffmpeg; `cue setup --check` reports only
 cue --help
 ```
 
-Per project instead of global: `bun add -d github:blackmouse572/cue`, then `bunx cue --help`. ffmpeg is optional (`--mp4` / `--hq`, or fallback when Playwright's ffmpeg is missing). No Playwright Chromium: use `--channel chrome` or `--executable-path <bin>`.
+One-off without installing: `bunx @blackmouse572/cue …`. Per project: `bun add -d @blackmouse572/cue`, then `bunx cue --help`. ffmpeg is optional (`--mp4` / `--hq`, or fallback when Playwright's ffmpeg is missing). No Playwright Chromium: use `--channel chrome` or `--executable-path <bin>`.
 
-`cue steps` lists every step, option and scenario field of the installed version; use it instead of guessing. Full guide for agents: [`docs/AGENTS.md`](https://github.com/blackmouse572/cue/blob/main/docs/AGENTS.md) (also in the clone).
+`cue steps` lists every step, option and scenario field of the installed version; use it instead of guessing. Full guide for agents: [`docs/AGENTS.md`](https://github.com/blackmouse572/cue/blob/main/docs/AGENTS.md).
 
 ## Pick the use case, then read only its reference
 

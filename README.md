@@ -206,7 +206,10 @@ bun run demo        # → videos/demo.webm, videos/demo-saved.png, videos/demo-p
 
 ## Develop
 
+From source:
+
 ```sh
+git clone https://github.com/blackmouse572/cue && cd cue
 bun install && bun src/cli.ts setup
 bun test            # unit (schema, geometry, pacing) + integration (CLI run, SDK, overlay)
 bun run typecheck

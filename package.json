@@ -1,6 +1,6 @@
 {
   "name": "@blackmouse572/cue",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Lightweight scripted demo / evidence video recorder: ghost cursor, zoom, callouts, captions (Playwright + Bun).",
   "type": "module",
   "license": "MIT",
@@ -35,7 +35,8 @@
   "files": [
     "src",
     "README.md",
-    "NOTICE"
+    "NOTICE",
+    "CHANGELOG.md"
   ],
   "engines": {
     "bun": ">=1.3"
