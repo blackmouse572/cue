@@ -1,0 +1,35 @@
+# cue demo — records the local fixture in examples/site (no external sites).
+# Run: cue run examples/demo.yml   (or: bun run demo)
+name: demo
+serve: site                      # static server for ./site, relative to this file
+url: /                           # resolved against the served origin
+viewport: { width: 1280, height: 800 }
+out: videos/demo.webm
+
+steps:
+  - caption: Change the brand colour to white
+  - click: "[data-testid=primary-white]"
+    zoom: 1.8
+    note: Pick white as the primary colour
+  - type: input[name=hex]
+    text: "#FFFFFF"
+    note: Hex value updates too
+  - zoomOut
+  - highlight: .price
+    note: Price keeps its default colour
+    placement: left
+    hold: 2200
+  - click: "[data-testid=save]"
+    caption: Save — a toast confirms
+  - waitFor: "#toast.show"
+  - scroll: "#danger"
+    caption: Danger zone stays untouched
+  - scroll: -2000
+  - click: "[data-testid=nav-report]"
+    caption: The weekly report opens in the same tab
+  - note: "#conversion"
+    text: Conversion is up after the rebrand
+    zoom: 1.6
+  - zoomOut
+  - caption: null
+  - pause: 600

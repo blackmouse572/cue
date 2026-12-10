@@ -1,0 +1,35 @@
+{
+  "name": "cue",
+  "version": "0.1.0",
+  "description": "Lightweight scripted demo / evidence video recorder: ghost cursor, zoom, callouts, captions (Playwright + Bun).",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "cue": "./src/cli.ts"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src",
+    "docs",
+    "README.md"
+  ],
+  "engines": {
+    "bun": ">=1.3"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test",
+    "test:unit": "bun test test/unit",
+    "demo": "bun src/cli.ts run examples/demo.yml",
+    "compile": "bun build --compile src/cli.ts --outfile dist/cue"
+  },
+  "dependencies": {
+    "playwright": "^1.65.2"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "~5.9.0"
+  }
+}
