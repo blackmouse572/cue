@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright';
-import { CueRunError, Stage, record } from '../../src/index.ts';
+import { CueRunError, Stage, record, runScenario } from '../../src/index.ts';
 import { serveStatic } from '../../src/recorder.ts';
 
 const site = resolve(import.meta.dir, '../../examples/site');
@@ -157,6 +157,23 @@ describe('sdk', () => {
       expect(err.message).toStartWith('run failed: boom');
       expect(statSync(join(tmp, 'boom.failed.webm')).size).toBeGreaterThan(1000);
       expect(existsSync(out)).toBe(false);
+    },
+    60_000,
+  );
+
+  test(
+    's.screenshot() returns the path; runScenario() lists every shot; duplicate names fail',
+    async () => {
+      const dir = join(tmp, 'shots');
+      const res = await runScenario(
+        { name: 'api', serve: site, url: '/', speed: 8, video: false, screenshots: { dir }, steps: [{ screenshot: 'first' }] },
+        async (s) => {
+          expect(await s.screenshot('hex', { selector: s.page.locator('#hex'), padding: 4 })).toBe(join(dir, 'api-hex.png'));
+          expect(s.screenshot('first')).rejects.toThrow('already taken');
+        },
+      );
+      expect(res).toEqual({ video: undefined, screenshots: [join(dir, 'api-first.png'), join(dir, 'api-hex.png')] });
+      expect(statSync(join(dir, 'api-hex.png')).size).toBeGreaterThan(100);
     },
     60_000,
   );

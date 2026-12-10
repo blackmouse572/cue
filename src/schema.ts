@@ -11,7 +11,7 @@ interface FieldSpec {
 }
 
 /** Main argument of a step (the value under the step's key). */
-type ArgKind = 'selector' | 'string' | 'number' | 'caption' | 'scroll' | 'none';
+type ArgKind = 'selector' | 'string' | 'number' | 'caption' | 'scroll' | 'name' | 'none';
 
 interface StepSpec {
   readonly arg: ArgKind;
@@ -126,6 +126,18 @@ export const STEP_SPECS = {
     doc: 'Smooth-scroll an element into view (selector) or by N pixels (number, negative = up).',
     opts: { caption: CAPTION, hold: HOLD },
   },
+  screenshot: {
+    arg: 'name',
+    doc: 'Save a PNG of the viewport to <screenshots.dir>/<scenario>-<name>.png. Never shows up in the video.',
+    opts: {
+      selector: { kind: 'string', doc: 'Only this element (scrolled into view first).' },
+      padding: { kind: 'number', doc: 'Extra px around the selector crop (default 0).' },
+      fullPage: { kind: 'boolean', doc: 'The whole scrollable page instead of the viewport.' },
+      overlays: { kind: 'boolean', doc: 'false = clean app UI: no cursor, highlight, note or caption (default true).' },
+      caption: CAPTION,
+      hold: { kind: 'number', doc: 'Milliseconds to hold after the shot (default 0).' },
+    },
+  },
   waitFor: {
     arg: 'selector',
     doc: 'Wait for an element to reach a state.',
@@ -146,6 +158,8 @@ export const SCENARIO_SPECS = {
   baseUrl: { kind: 'string', doc: 'Base for relative goto when it differs from url.' },
   viewport: { kind: 'viewport', doc: 'Viewport and video size, e.g. { width: 1440, height: 900 } (default 1280x720).' },
   out: { kind: 'string', doc: 'Output video path (default videos/<name>.webm, or .mp4 with mp4/hq).' },
+  video: { kind: 'boolean', doc: 'false = screenshots only: nothing recorded, faster default pacing (speed 4). CLI: --no-video.' },
+  screenshots: { kind: 'screenshots', doc: '{ dir, failure }: PNG directory (default: next to the video) and whether to save <name>-failed.png on failure (default true).' },
   speed: { kind: 'number', doc: 'Pacing multiplier: 2 = twice as fast, 0.5 = slower (default 1).' },
   fps: { kind: 'number', doc: 'Frames per second (default 60: motion is integrated per display frame).' },
   headed: { kind: 'boolean', doc: 'Show the browser window.' },
@@ -190,7 +204,7 @@ type FieldType<K> = K extends 'string'
           ? E
           : never;
 
-type ArgType<A> = A extends 'selector' | 'string'
+type ArgType<A> = A extends 'selector' | 'string' | 'name'
   ? string
   : A extends 'number'
     ? number
@@ -248,12 +262,22 @@ export interface LoginBlock {
   steps: Step[];
 }
 
+/** `screenshots:` options. */
+export interface ScreenshotsOptions {
+  /** Directory for PNGs (default: the video's directory). CLI: --shots-dir. */
+  dir?: string;
+  /** Save `<name>-failed.png` when a step fails (default true). */
+  failure?: boolean;
+}
+
 type ScenarioKind<K> = K extends 'viewport'
   ? Viewport
   : K extends 'cursor'
     ? boolean | CursorOptions
   : K extends 'login'
     ? LoginBlock
+  : K extends 'screenshots'
+    ? ScreenshotsOptions
   : K extends 'initScript'
     ? string | InitScriptFile
     : K extends 'pacing'
@@ -344,12 +368,24 @@ function checkArg(kind: ArgKind, v: unknown): string | undefined {
       return typeof v === 'string' || v === null ? undefined : `needs text (or null to clear), got ${typeName(v)}`;
     case 'scroll':
       return (typeof v === 'string' && v.trim() !== '') || typeof v === 'number' ? undefined : `needs a selector or a pixel amount, got ${typeName(v)}`;
+    case 'name':
+      return typeof v === 'string' && SHOT_NAME.test(v) && v !== 'failed'
+        ? undefined
+        : typeof v === 'string'
+          ? `name "${v}" must be letters, digits, ".", "_" or "-" (not "failed": reserved for the failure shot)`
+          : `needs a name, got ${typeName(v)}`;
     case 'none':
       return v === null || v === true || v === undefined ? undefined : 'takes no value (write `- zoomOut`)';
   }
 }
 
 const STEP_NAMES = Object.keys(STEP_SPECS) as StepName[];
+
+/** File-safe screenshot name. */
+export const SHOT_NAME = /^[A-Za-z0-9][\w.-]*$/;
+
+/** Screenshot name error (format), or undefined. */
+export const shotNameError = (name: unknown) => checkArg('name', name);
 
 /** Validate and normalise one step. */
 export function parseStep(raw: unknown, path: string, issues: Issue[]): ParsedStep | undefined {
@@ -411,6 +447,8 @@ export function parseStep(raw: unknown, path: string, issues: Issue[]): ParsedSt
   }
   for (const [k, field] of Object.entries(spec.opts))
     if (field.required && raw[k] === undefined) issues.push({ path, message: `${name} requires "${k}"` });
+  if (name === 'screenshot' && raw.selector !== undefined && raw.fullPage === true)
+    issues.push({ path, message: 'screenshot takes either selector or fullPage, not both' });
   return issues.length === before ? { name, arg: raw[key] ?? null, opts } : undefined;
 }
 
@@ -420,6 +458,21 @@ export function parseSteps(raw: unknown, path: string, issues: Issue[]): ParsedS
     return [];
   }
   return raw.flatMap((s, i) => parseStep(s, `${path}[${i}]`, issues) ?? []);
+}
+
+/** Screenshot names must be unique across login + steps (they name the files). */
+function checkShotNames(lists: [unknown, string][], issues: Issue[]) {
+  const seen = new Map<string, string>();
+  for (const [raw, path] of lists) {
+    if (!Array.isArray(raw)) continue;
+    raw.forEach((s, i) => {
+      if (!isObj(s) || typeof s.screenshot !== 'string') return;
+      const at = `${path}[${i}].screenshot`;
+      const first = seen.get(s.screenshot);
+      if (first) issues.push({ path: at, message: `screenshot name "${s.screenshot}" is already used at ${first}` });
+      else seen.set(s.screenshot, at);
+    });
+  }
 }
 
 export interface ParsedScenario {
@@ -484,6 +537,15 @@ export function validateScenario(raw: unknown, opts: { requireSteps?: boolean } 
         if (!isObj(v) || typeof v.path !== 'string' || Object.keys(v).length !== 1)
           issues.push({ path: k, message: 'initScript must be JavaScript code (a string) or { path: <file.js> }' });
         break;
+      case 'screenshots':
+        if (!isObj(v)) issues.push({ path: k, message: 'screenshots must be a mapping { dir, failure }' });
+        else
+          for (const [sk, sv] of Object.entries(v)) {
+            const kind = ({ dir: 'string', failure: 'boolean' } as const)[sk as 'dir'];
+            const err = kind ? checkField(kind, sv) : `unknown screenshots option "${sk}"; allowed: dir, failure`;
+            if (err) issues.push({ path: `screenshots.${sk}`, message: kind ? `${sk} ${err}` : err });
+          }
+        break;
       case 'login':
         if (!isObj(v)) issues.push({ path: k, message: 'login must be a mapping with `steps` (and optional `url`)' });
         else {
@@ -501,6 +563,7 @@ export function validateScenario(raw: unknown, opts: { requireSteps?: boolean } 
   }
   if (typeof raw.speed === 'number' && raw.speed <= 0) issues.push({ path: 'speed', message: 'speed must be > 0' });
   if (typeof raw.fps === 'number' && (raw.fps < 1 || raw.fps > 60)) issues.push({ path: 'fps', message: 'fps must be between 1 and 60' });
+  checkShotNames([[isObj(raw.login) ? raw.login.steps : undefined, 'login.steps'], [raw.steps, 'steps']], issues);
   if (opts.requireSteps !== false && raw.steps === undefined) issues.push({ path: 'steps', message: 'missing required field "steps"' });
   if (issues.length) return { issues };
   return { scenario: { data: raw as ScenarioData, steps, loginSteps }, issues };

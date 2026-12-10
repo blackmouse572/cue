@@ -19,12 +19,17 @@ steps:
     note: Hex value updates too
   - click: "[data-testid=save]"            # still zoomed: the camera follows the cursor
     caption: Save — a toast confirms
+  - screenshot: saved                      # videos/demo-saved.png, as seen in the video
   - zoomOut
   - highlight: .price
     note: Price keeps its default colour
     placement: left
     cursor: false                          # hide the cursor for this step
     hold: 2200
+  - screenshot: price                      # just the element, without cursor/notes/caption
+    selector: .price
+    padding: 8
+    overlays: false
   - scroll: "#danger"
     caption: Danger zone stays untouched
   - scroll: -2000

@@ -13,6 +13,7 @@ Goal: show the reviewer the acceptance criterion is met, in one short flow.
    - the action that matters → `note`
    - `zoomOut` if the result is page-wide
    - `highlight: <result>` + `note` + `cursor: false` + `hold: 2000`
+   - `screenshot: <slug>` of that moment (+ a clean one with `overlays: false` / `selector:` if the reviewer needs the bare UI)
    - `caption: null`
 5. `--mp4` when attaching to a ticket tracker, PR or chat (best compatibility).
 
@@ -29,9 +30,11 @@ steps:
     note: Wraps to 2 lines, stays inside the card
     cursor: false
     hold: 2000
+  - screenshot: wrapped
   - caption: null
 ```
 
 ## Deliver
 
-- Attach the mp4 to the ticket/PR only when asked; otherwise report the absolute path + 2-3 frames.
+- Attach the mp4 to the ticket/PR only when asked; otherwise report the absolute video path + the PNG paths (stdout lines 2+). Read the PNGs before reporting.
+- A ticket comment that only needs a still: `cue run <file>.yml --no-video`.

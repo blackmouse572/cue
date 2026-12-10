@@ -9,19 +9,36 @@
     "groups": [
       {
         "group": "Get started",
-        "pages": ["index", "quickstart"]
+        "pages": [
+          "index",
+          "quickstart"
+        ]
       },
       {
         "group": "Reference",
-        "pages": ["reference/scenario", "reference/steps", "reference/cli"]
+        "pages": [
+          "reference/scenario",
+          "reference/steps",
+          "reference/cli"
+        ]
       },
       {
         "group": "Guides",
-        "pages": ["guides/typescript", "guides/auth", "guides/agent-skill"]
+        "pages": [
+          "guides/typescript",
+          "guides/auth",
+          "guides/agent-skill"
+        ]
       },
       {
         "group": "Recipes",
-        "pages": ["recipes/ticket-evidence", "recipes/before-after", "recipes/demo", "recipes/bug-repro"]
+        "pages": [
+          "recipes/ticket-evidence",
+          "recipes/screenshots",
+          "recipes/before-after",
+          "recipes/demo",
+          "recipes/bug-repro"
+        ]
       }
     ]
   }

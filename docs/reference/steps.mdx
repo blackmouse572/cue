@@ -41,11 +41,31 @@ Selectors are Playwright selectors (CSS, `text=`, `role=`, `data-testid`, …); 
 | `zoomOut` | none | Smoothly restore the page to 1x. | `hold` |
 | `pause` | ms | Wait for N milliseconds (not affected by speed). | none |
 | `scroll` | selector or px | Smooth-scroll an element into view (selector) or by N pixels (number, negative = up). | `caption`, `hold` |
+| `screenshot` | name | Save a PNG of the viewport to `<screenshots.dir>/<scenario>-<name>.png`. Never shows up in the video. | `selector` (element only, scrolled into view first), `padding` (px around the selector crop, default 0), `fullPage`, `overlays` (default `true`; `false` = clean app UI), `caption`, `hold` (default 0) |
 | `waitFor` | selector | Wait for an element to reach a state. | `state` (`visible` default, `attached`, `hidden`, `detached`), `timeout` (ms, default 15000) |
 
 Aliases: `callout` → `note`, `wait` → `pause`, `navigate` → `goto`.
 
 `zoomOut` takes no argument: write it as a bare list item (`- zoomOut`).
+
+## screenshot
+
+```yaml
+- screenshot: saved              # viewport, exactly as the video shows it (cursor, zoom, notes, caption)
+- screenshot: price              # one element, clean: no cursor/highlight/note/caption
+  selector: .price
+  padding: 8
+  overlays: false
+- screenshot: report
+  fullPage: true                 # whole scrollable page
+```
+
+- Names are file-safe (`letters digits . _ -`), unique per scenario (login included), and `failed` is reserved.
+- Unlike other steps, a screenshot does not clear the notes/highlights of the previous step: shoot right after a `note`/`highlight` to capture it.
+- Overlays are captured once their enter/exit animations finish. `overlays: false` hides cursor, notes, highlights and caption, not the zoom.
+- `selector` and `fullPage` are exclusive. A selector crop is the element's on-screen box (zoom included).
+- While recording, the video holds its last frame for the instant the shot takes, so clean and full-page shots never flash in the video.
+- On a failing step the shots taken so far are kept, plus `<scenario>-failed.png` of the failing moment.
 
 ## Examples
 
@@ -61,6 +81,7 @@ steps:
     text: "#FFFFFF"
   - press: Enter
   - waitFor: .toast
+  - screenshot: saved
   - zoomOut
   - highlight: .price
     note: Price keeps its default colour

@@ -39,6 +39,8 @@ steps:
 | `baseUrl` | Base for relative `goto` when it differs from `url`. |
 | `viewport` | Viewport and video size, e.g. `{ width: 1440, height: 900 }` (default 1280x720). |
 | `out` | Output video path (default `videos/<name>.webm`, or `.mp4` with `mp4`/`hq`). |
+| `video` | `false` = screenshots only: nothing recorded, faster default pacing (speed 4). CLI: `--no-video`. |
+| `screenshots` | `{ dir, failure }`: PNG directory (default: next to the video) and whether to save `<name>-failed.png` on failure (default `true`). CLI: `--shots-dir`. |
 | `speed` | Pacing multiplier: 2 = twice as fast, 0.5 = slower (default 1). |
 | `fps` | Frames per second (default 60: motion is integrated per display frame). |
 | `headed` | Show the browser window. |
@@ -54,9 +56,9 @@ steps:
 | `pacing` | Fine-tune timings in ms: `move`, `preClick`, `postClick`, `type`, `zoom`, `scroll`, `step`, `note`. |
 | `steps` (required) | Steps to perform, in order. See [Steps reference](/reference/steps). |
 
-`cue run` flags override the matching fields (`--out`, `--speed`, `--fps`, `--headed`, `--mp4`, `--hq`, `--executable-path`, `--channel`).
+`cue run` flags override the matching fields (`--out`, `--speed`, `--fps`, `--headed`, `--mp4`, `--hq`, `--no-video`, `--shots-dir`, `--executable-path`, `--channel`).
 
-Relative paths: `serve`, `initScript.path` and `executablePath` are relative to the scenario file (`~` works); `out` and `storageState` to the current directory.
+Relative paths: `serve`, `initScript.path` and `executablePath` are relative to the scenario file (`~` works); `out`, `screenshots.dir` and `storageState` to the current directory.
 
 ## initScript
 

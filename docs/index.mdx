@@ -3,7 +3,7 @@ title: Introduction
 description: Scripted demo and evidence videos with a ghost cursor, zoom, callouts, highlights and captions.
 ---
 
-`cue` plays a short scenario (YAML, JSON or TypeScript) in Chromium and records a video with a **ghost cursor**, smooth **zoom**, **callouts**, **highlights** and **captions**.
+`cue` plays a short scenario (YAML, JSON or TypeScript) in Chromium and records a video with a **ghost cursor**, smooth **zoom**, **callouts**, **highlights** and **captions**, plus PNG **screenshots** at the moments you pick (or only screenshots, with `--no-video`).
 
 - CLI first (`cue run demo.yml`), typed SDK second (`import { record } from '@blackmouse572/cue'`), one core.
 - Runtime: [Bun](https://bun.sh) + Playwright. ffmpeg is optional (`--mp4`, `--hq`).
@@ -18,7 +18,7 @@ description: Scripted demo and evidence videos with a ghost cursor, zoom, callou
 
 ## What it is for
 
-Short videos of a web UI flow: evidence for a ticket or PR, before/after comparisons, demo walkthroughs and bug repros. Keep each one under about 60 seconds: one flow, one point.
+Short videos and stills of a web UI flow: evidence for a ticket or PR, before/after comparisons, demo walkthroughs and bug repros. Keep each one under about 60 seconds: one flow, one point.
 
 ```yaml
 name: brand

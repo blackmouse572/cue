@@ -7,8 +7,8 @@ Goal: show the bug happening, deterministically, so a dev or client sees exactly
 1. Get exact repro steps + env (URL, account role, data). Unclear → investigate first, don't guess in a video.
 2. Name `<ticket>-repro-<slug>`.
 3. Captions: `"Steps: …"` while acting, then `"Expected: …"` and `"Actual: …"` at the result.
-4. `highlight` the wrong result with a `note` stating actual vs expected.
-5. If the bug is intermittent, a step may time out: exit 1 still leaves `<out>.failed.webm`; check it before re-running.
+4. `highlight` the wrong result with a `note` stating actual vs expected, then `screenshot: actual` (inline still for the bug report).
+5. If the bug is intermittent, a step may time out: exit 1 still leaves `<out>.failed.webm`, earlier shots and `<name>-failed.png` (the failing moment; paths on stderr); check them before re-running.
 6. Optionally keep a `waitFor` on the *broken* state so the run fails if the bug is gone (useful to confirm a fix later: the same scenario becomes the "before" in `before-after.md`).
 
 ## Template
@@ -28,5 +28,6 @@ steps:
     note: Image colour unchanged
     cursor: false
     hold: 2500
+  - screenshot: actual
   - caption: null
 ```
