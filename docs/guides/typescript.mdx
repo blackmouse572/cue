@@ -10,7 +10,7 @@ YAML covers most videos. Use TypeScript when you need seeded data, API calls, lo
 `cue run demo.ts` imports the file with Bun. Either default-export a scenario with `defineScenario` (CLI flags override its fields), or call `record()` yourself.
 
 ```ts seeded-order.ts
-import { defineScenario } from 'cue';
+import { defineScenario } from '@blackmouse572/cue';
 
 export default defineScenario({
   name: 'PROJ-123-seeded-order',
@@ -30,13 +30,13 @@ export default defineScenario({
 
 - `steps` run first, then `run(s)`.
 - `s.page` is the raw Playwright page; `s.click`, `s.highlight`, … mirror the YAML steps.
-- `import { defineScenario } from 'cue'` must resolve: keep the file in a project that has cue as a dev dependency (`bun add -d github:blackmouse572/cue`), or run `bun link cue` in that folder.
+- `import { defineScenario } from '@blackmouse572/cue'` must resolve: keep the file in a project that has cue as a dev dependency (`bun add -d github:blackmouse572/cue`), or run `bun link @blackmouse572/cue` in that folder.
 - Read secrets from env vars, never inline.
 
 ## record()
 
 ```ts
-import { record } from 'cue';
+import { record } from '@blackmouse572/cue';
 
 // 1. Scenario object (same schema and types as YAML)
 const path = await record({
@@ -65,7 +65,7 @@ await record({ url: 'http://localhost:3000', out: 'videos/brand.webm' }, async (
 Decorate an existing page; the video is handled by Playwright's own `recordVideo`.
 
 ```ts
-import { Stage } from 'cue';
+import { Stage } from '@blackmouse572/cue';
 
 test('brand', async ({ page }) => {
   const s = await Stage.attach(page, { speed: 1.5 });

@@ -3,11 +3,12 @@ import { existsSync, writeFileSync } from 'node:fs';
 import { basename, extname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
+import pkg from '../package.json' with { type: 'json' };
 import { formatIssues, formatOf, loadScenarioFile, resolvePath } from './scenario.ts';
 import { SCENARIO_SPECS, STEP_ALIASES, STEP_SPECS } from './schema.ts';
 import { STARTER } from './starter.ts';
 
-const VERSION = '0.1.0';
+const VERSION = pkg.version;
 
 /** Exit codes: 0 ok, 1 recording failed, 2 usage / invalid scenario. */
 const EXIT = { ok: 0, failed: 1, usage: 2 } as const;

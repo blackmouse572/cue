@@ -1,23 +1,48 @@
 {
-  "name": "cue",
+  "name": "@blackmouse572/cue",
   "version": "0.1.0",
   "description": "Lightweight scripted demo / evidence video recorder: ghost cursor, zoom, callouts, captions (Playwright + Bun).",
   "type": "module",
   "license": "MIT",
+  "author": "blackmouse572",
+  "homepage": "https://blackmouse572-cue.docs7.io",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/blackmouse572/cue.git"
+  },
+  "bugs": {
+    "url": "https://github.com/blackmouse572/cue/issues"
+  },
+  "keywords": [
+    "demo",
+    "video",
+    "recorder",
+    "screencast",
+    "playwright",
+    "bun",
+    "cursor",
+    "zoom",
+    "evidence",
+    "cli"
+  ],
   "bin": {
-    "cue": "./src/cli.ts"
+    "cue": "./src/cli.ts",
+    "cue-video": "./src/cli.ts"
   },
   "exports": {
     ".": "./src/index.ts"
   },
   "files": [
     "src",
-    "docs",
     "README.md",
     "NOTICE"
   ],
   "engines": {
     "bun": ">=1.3"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
