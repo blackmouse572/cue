@@ -9,6 +9,8 @@ Lightweight scripted demo / evidence video recorder. Write a short scenario, `cu
 | --- | --- | --- |
 | ![zoom](docs/img/zoom-callout.jpg) | ![follow](docs/img/camera-follow.jpg) | ![highlight](docs/img/highlight.jpg) |
 
+▶ Demo videos recorded with cue: [send flow](docs/videos/send.mp4) · [settings walkthrough](docs/videos/settings.mp4) (also on the [docs site](https://blackmouse572-cue.docs7.io)).
+
 ## Install
 
 Requires [Bun](https://bun.sh) ≥ 1.3 (the package ships TypeScript run by Bun; Node isn't supported yet).
