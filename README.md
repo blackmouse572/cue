@@ -2,7 +2,7 @@
 
 Lightweight scripted demo / evidence video recorder. Write a short scenario, `cue` plays it in Chromium and records a video with a **ghost cursor**, smooth **zoom**, **callouts**, **highlights** and **captions**.
 
-- CLI first (`cue run demo.yml`), typed SDK second (`import { record } from 'cue'`) — one core.
+- CLI first (`cue run demo.yml`), typed SDK second (`import { record } from '@blackmouse572/cue'`) — one core.
 - Runtime: [Bun](https://bun.sh) + Playwright. That's the only dependency. ffmpeg is optional (`--mp4`, `--hq`).
 
 | Zoom + callout + hand cursor | Camera follows the cursor | Highlight (dim) + callout, cursor hidden |
@@ -11,10 +11,13 @@ Lightweight scripted demo / evidence video recorder. Write a short scenario, `cu
 
 ## Install
 
+Requires [Bun](https://bun.sh) ≥ 1.3 (the package ships TypeScript run by Bun; Node isn't supported yet).
+
 ```sh
-bun add -d github:blackmouse572/cue     # or: bun link (from a clone), then `bun link cue`
-bunx playwright install chromium        # once per machine
-bunx cue --help
+bunx @blackmouse572/cue --help          # one-off
+bun add -g @blackmouse572/cue           # global: `cue` (alias `cue-video` if `cue` clashes)
+bun add -d @blackmouse572/cue           # per project (CLI + SDK)
+npx playwright install chromium         # once per machine
 ```
 
 No build step: the `cue` bin is `src/cli.ts`, run by Bun directly (`cue --help` starts in ~20 ms).
@@ -133,7 +136,7 @@ Relative paths: `serve` is relative to the scenario file; `out` and `storageStat
 ## SDK
 
 ```ts
-import { record, defineScenario, Stage } from 'cue';
+import { record, defineScenario, Stage } from '@blackmouse572/cue';
 
 // 1. Scenario object (same schema/types as YAML: Step, ScenarioData are derived from one spec)
 const path = await record({
@@ -185,6 +188,14 @@ bun run typecheck
 ```
 
 How it works: `src/overlay.ts` is one function stringified into an init script (`context.addInitScript`), mounting a shadow-root `<cue-overlay>` as a sibling of `<body>` (so zoom never scales it) and exposing `window.__cue`. `src/stage.ts` drives steps; `src/recorder.ts` records with Playwright's `page.screencast` (started after the first page loads, so no blank frames). Pure math is shared by Node and the page: `src/geometry.ts` (camera, callout placement, arc), `src/spring.ts` (Motion-style analytic springs: physics or `visualDuration`/`bounce`, rest thresholds, follower with velocity-preserving retarget) and `src/easing.ts` (`cubicBezier`). See [NOTICE](NOTICE) for attributions.
+
+## Release
+
+Bump `version` in `package.json`, merge to `main`, then tag — CI (`.github/workflows/release.yml`) tests and publishes to npm with provenance:
+
+```sh
+git tag vX.Y.Z && git push --tags     # tag must equal package.json version
+```
 
 ## Limitations
 

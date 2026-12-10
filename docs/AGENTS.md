@@ -51,7 +51,7 @@ steps:
 Need loops, API calls or assertions? Write `<name>.ts`:
 
 ```ts
-import { defineScenario } from 'cue';
+import { defineScenario } from '@blackmouse572/cue';
 export default defineScenario({
   url: 'http://localhost:3000',
   steps: [{ caption: 'Seeded order shows up' }],

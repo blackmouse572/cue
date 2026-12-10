@@ -1,5 +1,5 @@
 // Escape hatch: a .ts scenario for custom logic. Run: cue run examples/demo.ts
-import { defineScenario } from '../src/index.ts'; // from 'cue' in your project
+import { defineScenario } from '../src/index.ts'; // from '@blackmouse572/cue' in your project
 
 export default defineScenario({
   name: 'demo-ts',
