@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { applyZoom, glideDuration, placeCallout, zoomTransform } from '../../src/geometry.ts';
+import { applyZoom, glideDuration, placeCallout, windowError, zoomPath, zoomTransform } from '../../src/geometry.ts';
 
 const vp = { width: 1000, height: 800 };
 const origin = { x: 0, y: 0 };
@@ -75,5 +75,27 @@ describe('glideDuration', () => {
     expect(glideDuration({ x: 0, y: 0 }, { x: 0, y: 0 }, 600)).toBe(0);
     expect(glideDuration({ x: 0, y: 0 }, { x: 5000, y: 0 }, 600)).toBe(600);
     expect(glideDuration({ x: 0, y: 0 }, { x: 50, y: 0 }, 600)).toBeLessThan(600);
+  });
+});
+
+describe('windowError', () => {
+  const u1 = { x: 200, y: 150 };
+  test('is 0 at the final window', () => {
+    expect(windowError(1.8, u1, 1.8, u1, vp)).toBeCloseTo(0);
+  });
+
+  test('is the largest corner offset in screen px along a zoom path', () => {
+    const path = zoomPath(1, { x: 0, y: 0 }, 1.8, u1);
+    // Near the end of the zoom the error shrinks with the scale error, and is 0 at the end.
+    const near = windowError(1.799, path(1.799), 1.8, u1, vp);
+    const far = windowError(1.7, path(1.7), 1.8, u1, vp);
+    expect(near).toBeGreaterThan(0);
+    expect(near).toBeLessThan(1);
+    expect(far).toBeGreaterThan(near * 50);
+    expect(windowError(1.8, path(1.8), 1.8, u1, vp)).toBeCloseTo(0);
+  });
+
+  test('a pure pan of 2 page px at scale 2 is 4 screen px', () => {
+    expect(windowError(2, { x: 102, y: 100 }, 2, { x: 100, y: 100 }, vp)).toBeCloseTo(4);
   });
 });

@@ -1,5 +1,6 @@
 import { cubicBezier } from './easing.ts';
-import { arcPoint, fitScale, placeCallout, windowFor, windowTransform, zoomPath } from './geometry.ts';
+import { arcPoint, fitScale, placeCallout, windowError, windowFor, windowTransform, zoomPath } from './geometry.ts';
+import { createKeepAlive } from './keepalive.ts';
 import { bounceToDampingRatio, createFollower, createSpring, overdampedFreqScale, resolvePhysics, type Follower } from './spring.ts';
 
 export interface ResolvedCursor {
@@ -53,6 +54,8 @@ type Helpers = {
   arcPoint: typeof arcPoint;
   createFollower: typeof createFollower;
   cubicBezier: typeof cubicBezier;
+  windowError: typeof windowError;
+  createKeepAlive: typeof createKeepAlive;
 };
 
 type Pt = { x: number; y: number };
@@ -125,6 +128,9 @@ function installOverlay(h: Helpers, config: OverlayConfig) {
     .fx.ripple { width: 46px; height: 46px; margin: -23px 0 0 -23px; border: 3px solid ${config.accent}; }
     .fx.pulse { width: 40px; height: 40px; margin: -20px 0 0 -20px; background: ${config.accent}; }
     .pos { position: absolute; left: 0; top: 0; }
+    .ka { position: absolute; width: 1px; height: 1px; }
+    .ka.tl { left: 0; top: 0; }
+    .ka.br { right: 0; bottom: 0; }
     .ring { position: absolute; border-radius: 10px; border: 3px solid ${config.accent}; }
     .dim { position: absolute; border-radius: 10px; box-shadow: 0 0 0 200vmax rgba(10,10,10,.45); }
     .note { max-width: 340px; padding: 10px 14px; border-radius: 10px; background: #111; color: #fff; position: relative;
@@ -150,6 +156,7 @@ function installOverlay(h: Helpers, config: OverlayConfig) {
   let arrowEl: HTMLElement | null = null;
   let handEl: HTMLElement | null = null;
   let captionEl: HTMLElement | null = null;
+  const kaEls: HTMLElement[] = [];
 
   const glyph = (html: string, size: number, hot: [number, number], extra = '') => {
     const g = document.createElement('div');
@@ -201,6 +208,12 @@ function installOverlay(h: Helpers, config: OverlayConfig) {
       } else cursorEl.style.display = 'none';
       cursorEl.classList.toggle('hidden', state.hidden);
       root.appendChild(cursorEl);
+      for (const c of ['tl', 'br']) {
+        const k = document.createElement('i');
+        k.className = `ka ${c}`;
+        root.appendChild(k);
+        kaEls.push(k);
+      }
       placeCursor(state.x, state.y);
       if (state.caption) showCaption(state.caption, false);
     }
@@ -289,6 +302,7 @@ function installOverlay(h: Helpers, config: OverlayConfig) {
           const k = Math.min(Math.max(q, 0), 1);
           cam.u = { x: pan.from.x + (pan.to.x - pan.from.x) * k, y: pan.from.y + (pan.to.y - pan.from.y) * k };
           applyCam(cam);
+          cameraFrame(now);
         }
         place(h.arcPoint(from, t, pos));
         if (hand && q > 0.75) setHand(true);
@@ -345,6 +359,21 @@ function installOverlay(h: Helpers, config: OverlayConfig) {
   const layoutTask: Task = () => {
     for (const t of tracked) layoutOne(t);
     return tracked.length === 0;
+  };
+  // ---------- capture keep-alive (see keepalive.ts) ----------
+  // Two corner pixels with a no-op backdrop-filter: full-viewport damage, identical pixels.
+  const ka = h.createKeepAlive();
+  let kaFlip = false;
+  const kaTask: Task = (now) => {
+    const animating = [...tasks].some((t) => t !== layoutTask && t !== kaTask) || root.getAnimations().length > 0;
+    const on = ka.frame(now, animating);
+    kaFlip = !kaFlip;
+    for (const k of kaEls) k.style.backdropFilter = on ? (kaFlip ? 'opacity(1)' : 'opacity(0.9999)') : '';
+    return !ka.armed;
+  };
+  const cameraFrame = (now: number) => {
+    ka.camera(now);
+    if (ka.armed) run(kaTask);
   };
   const track = (t: Tracked) => {
     mount();
@@ -432,11 +461,20 @@ function installOverlay(h: Helpers, config: OverlayConfig) {
       rest = c.zoomF.step(now);
       c.s = c.zoomF.values[0]!;
       c.u = c.path(c.s);
+      // Snap once within 0.5px of the end: the spring's sub-pixel tail would add ~0.5s of repaints.
+      const s1 = c.zoomF.targets[0]!;
+      if (!rest && h.windowError(c.s, c.u, s1, c.path(s1), vp()) < 0.5) {
+        c.zoomF.jump(0, s1);
+        c.s = s1;
+        c.u = c.path(s1);
+        rest = true;
+      }
     } else if (c.mode === 'pan' && c.panF) {
       rest = c.panF.step(now);
       c.u = { x: c.panF.values[0]!, y: c.panF.values[1]! };
     }
     applyCam(c);
+    if (c.mode !== 'rest') cameraFrame(now);
     // Debug/test hook: set `window.__cueTrace = []` to log camera frames.
     const tr = (window as unknown as { __cueTrace?: unknown[] }).__cueTrace;
     if (tr) tr.push({ now, mode: c.mode, s: c.s, u: { ...c.u }, z: { ...c.z }, rest, cursor: [state.x, state.y] });
@@ -683,7 +721,7 @@ function installOverlay(h: Helpers, config: OverlayConfig) {
 
 /** Init script source: overlay + the pure helpers it needs. */
 export function overlayScript(config: OverlayConfig): string {
-  const helpers = { placeCallout, windowFor, windowTransform, zoomPath, fitScale, arcPoint, createFollower, cubicBezier };
+  const helpers = { placeCallout, windowFor, windowTransform, zoomPath, fitScale, arcPoint, createFollower, cubicBezier, windowError, createKeepAlive };
   // Dependencies of the helpers, declared by name in the same scope.
   const deps = { bounceToDampingRatio, overdampedFreqScale, resolvePhysics, createSpring };
   const decls = Object.entries({ ...deps, ...helpers })
