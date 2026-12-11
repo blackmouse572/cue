@@ -188,7 +188,7 @@ const drainFrames = (page: Page) =>
   page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 60))))).catch(() => {});
 
 /** JPEG screencast frames piped into ffmpeg at a constant frame rate (hq: H.264 .mp4, else VP9 .webm). */
-async function startFramePipe(page: Page, bin: string, outFile: string, size: Viewport, fps: number, hq: boolean) {
+export async function startFramePipe(page: Page, bin: string, outFile: string, size: Viewport, fps: number, hq: boolean) {
   const ff = spawn(bin, [
     '-y', '-loglevel', 'error', '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(fps), '-i', 'pipe:0',
     ...(hq ? HQ_ARGS : WEBM_ARGS), outFile,
@@ -212,23 +212,29 @@ async function startFramePipe(page: Page, bin: string, outFile: string, size: Vi
   let written = 0;
   let last: Buffer | null = null;
   let frozen = 0;
+  // Writes run in the background: Chrome sends no new screencast frame until onFrame returns
+  // (ack), so blocking on ffmpeg there dropped the motion right after every still hold.
+  let queue = Promise.resolve();
+  const enqueue = (buf: Buffer, n: number) => {
+    queue = queue.then(async () => {
+      for (let i = 0; i < n; i++) await write(buf);
+    });
+  };
   // Screencast only emits frames on change; repeat the previous frame to keep wall-clock timing.
-  const fillTo = async (now: number) => {
+  const fillTo = (now: number) => {
     const target = Math.round(((now - t0) * fps) / 1000);
-    while (last && written < target) {
-      await write(last);
-      written++;
-    }
+    if (last && written < target) enqueue(last, target - written);
+    if (last) written = Math.max(written, target);
   };
   // NOTE: frames arrive at CSS-pixel size even with deviceScaleFactor 2 (headless), so hq = same
   // resolution, higher quality (JPEG q95 + x264 CRF 14) than the default VP8 webm.
   await page.screencast.start({
     size,
     quality: hq ? 95 : 90,
-    onFrame: async ({ data }) => {
+    onFrame: ({ data }) => {
       const now = performance.now();
       if (!last) t0 = now;
-      await fillTo(now);
+      fillTo(now);
       if (!frozen) last = data;
     },
   });
@@ -245,8 +251,9 @@ async function startFramePipe(page: Page, bin: string, outFile: string, size: Vi
     await page.screencast.stop();
     // A static page on a busy machine may not emit any frame: use a screenshot so the file is valid.
     if (!last) [t0, last] = [performance.now(), await page.screenshot({ type: 'jpeg', quality: hq ? 95 : 90 }).catch(() => null)];
-    await fillTo(performance.now());
-    if (last) await write(last);
+    fillTo(performance.now());
+    if (last) enqueue(last, 1);
+    await queue;
     ff.stdin.end();
     await done;
   };
