@@ -1,0 +1,629 @@
+{
+  "date": "2026-12-11",
+  "runs": [
+    {
+      "id": "T1-cue-1",
+      "task": "T1",
+      "arm": "cue",
+      "rep": 1,
+      "model": "claude-sonnet-5-5",
+      "claudeVersion": "2.1.309 (Claude Code)",
+      "startedAt": "2026-12-11T04:25:15.060Z",
+      "status": "success",
+      "tokens": {
+        "input": 12,
+        "cacheCreation": 14194,
+        "cacheRead": 116982,
+        "output": 1175
+      },
+      "costUsd": 0.08024819999999999,
+      "numTurns": 6,
+      "durationMs": 48065.208251953125,
+      "check": {
+        "videoExists": true,
+        "durationS": 12.2,
+        "found": [
+          "Open the settings page",
+          "Update your profile",
+          "Save and confirm",
+          "Settings saved"
+        ],
+        "missing": [],
+        "forbiddenFound": [],
+        "pass": true,
+        "reason": "ok"
+      },
+      "pass": true
+    },
+    {
+      "id": "T1-cue-2",
+      "task": "T1",
+      "arm": "cue",
+      "rep": 2,
+      "model": "claude-sonnet-5-5",
+      "claudeVersion": "2.1.309 (Claude Code)",
+      "startedAt": "2026-12-11T04:40:05.863Z",
+      "status": "success",
+      "tokens": {
+        "input": 10,
+        "cacheCreation": 13452,
+        "cacheRead": 93646,
+        "output": 1106
+      },
+      "costUsd": 0.0742526,
+      "numTurns": 6,
+      "durationMs": 30476.485107421875,
+      "check": {
+        "videoExists": true,
+        "durationS": 11.7,
+        "found": [
+          "Open the settings page",
+          "Update your profile",
+          "Save and confirm",
+          "Settings saved"
+        ],
+        "missing": [],
+        "forbiddenFound": [],
+        "pass": true,
+        "reason": "ok"
+      },
+      "pass": true
+    },
+    {
+      "id": "T1-cue-3",
+      "task": "T1",
+      "arm": "cue",
+      "rep": 3,
+      "model": "claude-sonnet-5-5",
+      "claudeVersion": "2.1.309 (Claude Code)",
+      "startedAt": "2026-12-11T04:47:28.064Z",
+      "status": "success",
+      "tokens": {
+        "input": 12,
+        "cacheCreation": 14167,
+        "cacheRead": 116945,
+        "output": 1221
+      },
+      "costUsd": 0.08059649999999999,
+      "numTurns": 6,
+      "durationMs": 31305.4921875,
+      "check": {
+        "videoExists": true,
+        "durationS": 11.3,
+        "found": [
+          "Open the settings page",
+          "Update your profile",
+          "Save and confirm",
+          "Settings saved"
+        ],
+        "missing": [],
+        "forbiddenFound": [],
+        "pass": true,
+        "reason": "ok"
+      },
+      "pass": true
+    },
+    {
+      "id": "T1-nocue-1",
+      "task": "T1",
+      "arm": "nocue",
+      "rep": 1,
+      "model": "claude-sonnet-5-5",
+      "claudeVersion": "2.1.309 (Claude Code)",
+      "startedAt": "2026-12-11T04:26:23.134Z",
+      "status": "success",
+      "tokens": {
+        "input": 10,
+        "cacheCreation": 8388,
+        "cacheRead": 85895,
+        "output": 1746
+      },
+      "costUsd": 0.05962150000000001,
+      "numTurns": 6,
+      "durationMs": 48946.2939453125,
+      "check": {
+        "videoExists": true,
+        "durationS": 13.3,
+        "found": [
+          "Open the settings page",
+          "Update your profile",
+          "Save and confirm",
+          "Settings saved"
+        ],
+        "missing": [],
+        "forbiddenFound": [],
+        "pass": true,
+        "reason": "ok"
+      },
+      "pass": true
+    },
+    {
+      "id": "T1-nocue-2",
+      "task": "T1",
+      "arm": "nocue",
+      "rep": 2,
+      "model": "claude-sonnet-5-5",
+      "claudeVersion": "2.1.309 (Claude Code)",
+      "startedAt": "2026-12-11T04:40:44.225Z",
+      "status": "success",
+      "tokens": {
+        "input": 10,
+        "cacheCreation": 8374,
+        "cacheRead": 85757,
+        "output": 1857
+      },
+      "costUsd": 0.0606617,
+      "numTurns": 6,
+      "durationMs": 35364.12255859375,
+      "check": {
+        "videoExists": true,
+        "durationS": 11.2,
+        "found": [
+          "Open the settings page",
+          "Update your profile",
+          "Save and confirm",
+          "Settings saved"
+        ],
+        "missing": [],
+        "forbiddenFound": [],
+        "pass": true,
+        "reason": "ok"
+      },
+      "pass": true
+    },
+    {
+      "id": "T1-nocue-3",
+      "task": "T1",
+      "arm": "nocue",
+      "rep": 3,
+      "model": "claude-sonnet-5-5",
+      "claudeVersion": "2.1.309 (Claude Code)",
+      "startedAt": "2026-12-11T04:48:07.363Z",
+      "status": "success",
+      "tokens": {
+        "input": 10,
+        "cacheCreation": 8263,
+        "cacheRead": 85577,
+        "output": 1755
+      },
+      "costUsd": 0.0591797,
+      "numTurns": 6,
+      "durationMs": 34802.472412109375,
+      "check": {
+        "videoExists": true,
+        "durationS": 12.7,
+        "found": [
+          "Open the settings page",
+          "Update your profile",
+          "Save and confirm",
+          "Settings saved"
+        ],
+        "missing": [],
+        "forbiddenFound": [],
+        "pass": true,
+        "reason": "ok"
+      },
+      "pass": true
+    },
+    {
+      "id": "T2-cue-1",
+      "task": "T2",
+      "arm": "cue",
+      "rep": 1,
+      "model": "claude-sonnet-5-5",
+      "claudeVersion": "2.1.309 (Claude Code)",
+      "startedAt": "2026-12-11T04:27:31.554Z",
+      "status": "success",
+      "tokens": {
+        "input": 12,
+        "cacheCreation": 15308,
+        "cacheRead": 121723,
+        "output": 1846
+      },
+      "costUsd": 0.09188829999999999,
+      "numTurns": 6,
+      "durationMs": 61250.378173828125,
+      "check": {
+        "videoExists": true,
+        "durationS": 29.6,
+        "found": [
+          "Update your profile",
+          "Save settings",
+          "Invite a teammate",
+          "New member added",
+          "Settings saved",
+          "grace@acme.test"
+        ],
+        "missing": [],
+        "forbiddenFound": [],
+        "pass": true,
+        "reason": "ok"
+      },
+      "pass": true
+    },
+    {
+      "id": "T2-cue-2",
+      "task": "T2",
+      "arm": "cue",
+      "rep": 2,
+      "model": "claude-sonnet-5-5",
+      "claudeVersion": "2.1.309 (Claude Code)",
+      "startedAt": "2026-12-11T04:41:28.331Z",
+      "status": "success",
+      "tokens": {
+        "input": 12,
+        "cacheCreation": 14595,
+        "cacheRead": 119754,
+        "output": 1683
+      },
+      "costUsd": 0.08720939999999999,
+      "numTurns": 6,
+      "durationMs": 52342.609375,
+      "check": {
+        "videoExists": true,
+        "durationS": 28.4,
+        "found": [
+          "Update your profile",
+          "Save settings",
+          "Invite a teammate",
+          "New member added",
+          "Settings saved",
+          "grace@acme.test"
+        ],
+        "missing": [],
+        "forbiddenFound": [],
+        "pass": true,
+        "reason": "ok"
+      },
+      "pass": true
+    },
+    {
+      "id": "T2-cue-3",
+      "task": "T2",
+      "arm": "cue",
+      "rep": 3,
+      "model": "claude-sonnet-5-5",
+      "claudeVersion": "2.1.309 (Claude Code)",
+      "startedAt": "2026-12-11T04:48:51.716Z",
+      "status": "success",
+      "tokens": {
+        "input": 14,
+        "cacheCreation": 16170,
+        "cacheRead": 145943,
+        "output": 1710
+      },
+      "costUsd": 0.0964023,
+      "numTurns": 7,
+      "durationMs": 59393.34375,
+      "check": {
+        "videoExists": true,
+        "durationS": 28.4,
+        "found": [
+          "Update your profile",
+          "Save settings",
+          "Invite a teammate",
+          "New member added",
+          "Settings saved",
+          "grace@acme.test"
+        ],
+        "missing": [],
+        "forbiddenFound": [],
+        "pass": true,
+        "reason": "ok"
+      },
+      "pass": true
+    },
+    {
+      "id": "T2-nocue-1",
+      "task": "T2",
+      "arm": "nocue",
+      "rep": 1,
+      "model": "claude-sonnet-5-5",
+      "claudeVersion": "2.1.309 (Claude Code)",
+      "startedAt": "2026-12-11T04:29:10.389Z",
+      "status": "success",
+      "tokens": {
+        "input": 32,
+        "cacheCreation": 23433,
+        "cacheRead": 404476,
+        "output": 6696
+      },
+      "costUsd": 0.2012036,
+      "numTurns": 21,
+      "durationMs": 510004.9724121094,
+      "check": {
+        "videoExists": true,
+        "durationS": 27.1,
+        "found": [
+          "Update your profile",
+          "Save settings",
+          "Invite a teammate",
+          "New member added",
+          "Settings saved",
+          "grace@acme.test"
+        ],
+        "missing": [],
+        "forbiddenFound": [],
+        "pass": true,
+        "reason": "ok"
+      },
+      "pass": true
+    },
+    {
+      "id": "T2-nocue-2",
+      "task": "T2",
+      "arm": "nocue",
+      "rep": 2,
+      "model": "claude-sonnet-5-5",
+      "claudeVersion": "2.1.309 (Claude Code)",
+      "startedAt": "2026-12-11T04:42:41.101Z",
+      "status": "success",
+      "tokens": {
+        "input": 20,
+        "cacheCreation": 14482,
+        "cacheRead": 218168,
+        "output": 5555
+      },
+      "costUsd": 0.1353348,
+      "numTurns": 12,
+      "durationMs": 167525.8193359375,
+      "check": {
+        "videoExists": true,
+        "durationS": 26.7,
+        "found": [
+          "Update your profile",
+          "Save settings",
+          "Invite a teammate",
+          "New member added",
+          "Settings saved",
+          "grace@acme.test"
+        ],
+        "missing": [],
+        "forbiddenFound": [],
+        "pass": true,
+        "reason": "ok"
+      },
+      "pass": true
+    },
+    {
+      "id": "T2-nocue-3",
+      "task": "T2",
+      "arm": "nocue",
+      "rep": 3,
+      "model": "claude-sonnet-5-5",
+      "claudeVersion": "2.1.309 (Claude Code)",
+      "startedAt": "2026-12-11T04:50:13.395Z",
+      "status": "success",
+      "tokens": {
+        "input": 16,
+        "cacheCreation": 15241,
+        "cacheRead": 166735,
+        "output": 4459
+      },
+      "costUsd": 0.12225950000000002,
+      "numTurns": 9,
+      "durationMs": 139403.40356445312,
+      "check": {
+        "videoExists": true,
+        "durationS": 24.6,
+        "found": [
+          "Update your profile",
+          "Save settings",
+          "Invite a teammate",
+          "New member added",
+          "Settings saved",
+          "grace@acme.test"
+        ],
+        "missing": [],
+        "forbiddenFound": [],
+        "pass": true,
+        "reason": "ok"
+      },
+      "pass": true
+    },
+    {
+      "id": "T3-cue-1",
+      "task": "T3",
+      "arm": "cue",
+      "rep": 1,
+      "model": "claude-sonnet-5-5",
+      "claudeVersion": "2.1.309 (Claude Code)",
+      "startedAt": "2026-12-11T04:38:02.167Z",
+      "status": "success",
+      "tokens": {
+        "input": 8,
+        "cacheCreation": 9458,
+        "cacheRead": 67373,
+        "output": 706
+      },
+      "costUsd": 0.0516453,
+      "numTurns": 5,
+      "durationMs": 38464.47900390625,
+      "check": {
+        "videoExists": true,
+        "durationS": 14,
+        "found": [
+          "Open the settings page",
+          "Edit name and theme",
+          "Save and confirm",
+          "Settings saved"
+        ],
+        "missing": [],
+        "forbiddenFound": [],
+        "pass": true,
+        "reason": "ok"
+      },
+      "pass": true
+    },
+    {
+      "id": "T3-cue-2",
+      "task": "T3",
+      "arm": "cue",
+      "rep": 2,
+      "model": "claude-sonnet-5-5",
+      "claudeVersion": "2.1.309 (Claude Code)",
+      "startedAt": "2026-12-11T04:45:48.929Z",
+      "status": "success",
+      "tokens": {
+        "input": 12,
+        "cacheCreation": 22323,
+        "cacheRead": 128881,
+        "output": 1868
+      },
+      "costUsd": 0.1208841,
+      "numTurns": 10,
+      "durationMs": 39398.658935546875,
+      "check": {
+        "videoExists": true,
+        "durationS": 13.3,
+        "found": [
+          "Open the settings page",
+          "Edit name and theme",
+          "Save and confirm",
+          "Settings saved"
+        ],
+        "missing": [],
+        "forbiddenFound": [],
+        "pass": true,
+        "reason": "ok"
+      },
+      "pass": true
+    },
+    {
+      "id": "T3-cue-3",
+      "task": "T3",
+      "arm": "cue",
+      "rep": 3,
+      "model": "claude-sonnet-5-5",
+      "claudeVersion": "2.1.309 (Claude Code)",
+      "startedAt": "2026-12-11T04:52:55.396Z",
+      "status": "success",
+      "tokens": {
+        "input": 8,
+        "cacheCreation": 9404,
+        "cacheRead": 67392,
+        "output": 727
+      },
+      "costUsd": 0.0516412,
+      "numTurns": 5,
+      "durationMs": 30957.00390625,
+      "check": {
+        "videoExists": true,
+        "durationS": 13.3,
+        "found": [
+          "Open the settings page",
+          "Edit name and theme",
+          "Save and confirm",
+          "Settings saved"
+        ],
+        "missing": [],
+        "forbiddenFound": [],
+        "pass": true,
+        "reason": "ok"
+      },
+      "pass": true
+    },
+    {
+      "id": "T3-nocue-1",
+      "task": "T3",
+      "arm": "nocue",
+      "rep": 1,
+      "model": "claude-sonnet-5-5",
+      "claudeVersion": "2.1.309 (Claude Code)",
+      "startedAt": "2026-12-11T04:38:51.502Z",
+      "status": "success",
+      "tokens": {
+        "input": 24,
+        "cacheCreation": 16935,
+        "cacheRead": 262862,
+        "output": 4058
+      },
+      "costUsd": 0.13465420000000003,
+      "numTurns": 15,
+      "durationMs": 62230.494384765625,
+      "check": {
+        "videoExists": true,
+        "durationS": 14.4,
+        "found": [
+          "Open the settings page",
+          "Edit name and theme",
+          "Save and confirm",
+          "Settings saved"
+        ],
+        "missing": [],
+        "forbiddenFound": [],
+        "pass": true,
+        "reason": "ok"
+      },
+      "pass": true
+    },
+    {
+      "id": "T3-nocue-2",
+      "task": "T3",
+      "arm": "nocue",
+      "rep": 2,
+      "model": "claude-sonnet-5-5",
+      "claudeVersion": "2.1.309 (Claude Code)",
+      "startedAt": "2026-12-11T04:46:37.394Z",
+      "status": "success",
+      "tokens": {
+        "input": 12,
+        "cacheCreation": 10938,
+        "cacheRead": 108019,
+        "output": 2481
+      },
+      "costUsd": 0.07938790000000001,
+      "numTurns": 9,
+      "durationMs": 40609.876708984375,
+      "check": {
+        "videoExists": true,
+        "durationS": 12.9,
+        "found": [
+          "Open the settings page",
+          "Edit name and theme",
+          "Save and confirm",
+          "Settings saved"
+        ],
+        "missing": [],
+        "forbiddenFound": [],
+        "pass": true,
+        "reason": "ok"
+      },
+      "pass": true
+    },
+    {
+      "id": "T3-nocue-3",
+      "task": "T3",
+      "arm": "nocue",
+      "rep": 3,
+      "model": "claude-sonnet-5-5",
+      "claudeVersion": "2.1.309 (Claude Code)",
+      "startedAt": "2026-12-11T04:53:36.342Z",
+      "status": "success",
+      "tokens": {
+        "input": 20,
+        "cacheCreation": 12811,
+        "cacheRead": 204519,
+        "output": 3202
+      },
+      "costUsd": 0.1037559,
+      "numTurns": 14,
+      "durationMs": 55315.920166015625,
+      "check": {
+        "videoExists": true,
+        "durationS": 13.3,
+        "found": [
+          "Open the settings page",
+          "Edit name and theme",
+          "Save and confirm",
+          "Settings saved"
+        ],
+        "missing": [],
+        "forbiddenFound": [],
+        "pass": true,
+        "reason": "ok"
+      },
+      "pass": true
+    }
+  ]
+}

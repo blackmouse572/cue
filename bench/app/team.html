@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Acme — Team</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<header>
+  <strong>Acme</strong>
+  <nav><a href="index.html">Dashboard</a> <a href="settings.html" data-testid="nav-settings">Settings</a> <a href="team.html" aria-current="page" data-testid="nav-team">Team</a></nav>
+</header>
+<main>
+  <h1>Team</h1>
+  <form id="invite" class="card" data-testid="invite-form">
+    <h2>Invite a member</h2>
+    <div class="row">
+      <div class="field"><label for="invite-email">Email</label><input id="invite-email" name="email" type="email" placeholder="name@company.com"></div>
+      <div class="field" style="flex:0 0 auto">
+        <label>Role</label>
+        <div class="segmented" role="group" aria-label="Role" data-testid="role">
+          <button type="button" data-value="viewer" aria-pressed="true">Viewer</button><button type="button" data-value="editor" aria-pressed="false">Editor</button><button type="button" data-value="admin" aria-pressed="false">Admin</button>
+        </div>
+      </div>
+      <button class="btn" type="submit" data-testid="invite">Send invite</button>
+    </div>
+  </form>
+  <div class="card">
+    <h2>Members</h2>
+    <table data-testid="members">
+      <thead><tr><th>Email</th><th>Role</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td>jane@acme.test</td><td>Admin</td><td>Active</td></tr>
+        <tr><td>sam@acme.test</td><td>Editor</td><td>Active</td></tr>
+        <tr><td>lee@acme.test</td><td>Viewer</td><td>Active</td></tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+<div class="toast" role="status" data-testid="toast" hidden>Invitation sent</div>
+<script>
+  for (const b of document.querySelectorAll('[data-testid=role] button'))
+    b.onclick = () => document.querySelectorAll('[data-testid=role] button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  document.getElementById('invite').onsubmit = (e) => {
+    e.preventDefault();
+    const email = document.getElementById('invite-email').value.trim();
+    if (!email) return;
+    const role = document.querySelector('[data-testid=role] [aria-pressed=true]').textContent;
+    const tr = document.createElement('tr');
+    tr.dataset.testid = 'member-new';
+    tr.innerHTML = `<td></td><td>${role}</td><td>Invited</td>`;
+    tr.firstChild.textContent = email;
+    document.querySelector('[data-testid=members] tbody').append(tr);
+    setTimeout(() => (document.querySelector('[data-testid=toast]').hidden = false), 300);
+  };
+</script>
+</body>
+</html>

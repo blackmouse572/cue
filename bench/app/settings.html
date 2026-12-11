@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Acme — Settings</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<header>
+  <strong>Acme</strong>
+  <nav><a href="index.html">Dashboard</a> <a href="settings.html" aria-current="page" data-testid="nav-settings">Settings</a> <a href="team.html" data-testid="nav-team">Team</a></nav>
+</header>
+<main>
+  <h1>Settings</h1>
+  <form id="settings" class="card" data-testid="settings-form">
+    <h2>Profile</h2>
+    <div class="field"><label for="name">Display name</label><input id="name" name="name" type="text" value="Jane Doe"></div>
+    <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" value="jane@acme.test"></div>
+    <div class="field">
+      <label>Theme</label>
+      <div class="segmented" role="group" aria-label="Theme" data-testid="theme">
+        <button type="button" data-value="light" aria-pressed="true">Light</button><button type="button" data-value="dark" aria-pressed="false">Dark</button><button type="button" data-value="system" aria-pressed="false">System</button>
+      </div>
+    </div>
+    <div class="field" data-testid="notifications">
+      <label>Notifications</label>
+      <label class="check"><input type="checkbox" name="weekly" id="weekly"> Weekly summary email</label>
+      <label class="check"><input type="checkbox" name="mentions" id="mentions" checked> Email me when I'm mentioned</label>
+    </div>
+    <button class="btn" type="submit" data-testid="save">Save changes</button>
+  </form>
+</main>
+<div class="toast" role="status" data-testid="toast" hidden>Settings saved</div>
+<script>
+  for (const b of document.querySelectorAll('[data-testid=theme] button'))
+    b.onclick = () => document.querySelectorAll('[data-testid=theme] button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  document.getElementById('settings').onsubmit = (e) => {
+    e.preventDefault();
+    setTimeout(() => (document.querySelector('[data-testid=toast]').hidden = false), 300);
+  };
+</script>
+</body>
+</html>
