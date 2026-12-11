@@ -197,3 +197,94 @@ export function windowError(s: number, u: { x: number; y: number }, s1: number, 
     }
   return err;
 }
+
+// ---------- travel (zoomed camera moves to another target: page scroll + window pan as one move) ----------
+
+/** Rect (1x viewport coords) fully inside the camera window: top-left `u`, size viewport / scale. */
+export function inWindow(r: Rect, u: { x: number; y: number }, viewport: Size, scale: number) {
+  const s = Math.max(scale, 1);
+  return r.x >= u.x && r.y >= u.y && r.x + r.width <= u.x + viewport.width / s && r.y + r.height <= u.y + viewport.height / s;
+}
+
+/**
+ * Split a window centre `c` (document coords) at `scale` into page scroll + window top-left (1x
+ * viewport coords). Scroll stays as close to `scroll` as it can: the window absorbs what it can
+ * reach, so scroll + window land exactly on `c` whenever the page can scroll there.
+ * `slack` px keeps the window off the viewport edge when scrolling, so whole-pixel scroll rounding
+ * on the way there can still be absorbed by the window.
+ */
+export function splitTravel(c: { x: number; y: number }, scroll: { x: number; y: number }, viewport: Size, scale: number, maxScroll: { x: number; y: number }, slack = 1) {
+  const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi);
+  const s = Math.max(scale, 1);
+  const axis = (f: number, sc: number, v: number, max: number) => {
+    const vis = v / s;
+    const at = clamp(clamp(sc, f - v + vis / 2 + slack, f - vis / 2 - slack), 0, Math.max(max, 0));
+    return [at, clamp(f - at - vis / 2, 0, v - vis)] as const;
+  };
+  const [sx, ux] = axis(c.x, scroll.x, viewport.width, maxScroll.x);
+  const [sy, uy] = axis(c.y, scroll.y, viewport.height, maxScroll.y);
+  return { scroll: { x: sx, y: sy }, u: { x: ux, y: uy } };
+}
+
+/**
+ * Signed sideways bow (document px at mid-trip) for a travel of the window centre from `d0` to
+ * `d1` (document coords): bend × distance, capped. Page scroll moves linearly with progress, so the
+ * window centre on screen (`v0` → `v1`, 1x viewport coords) carries the bow; it must stay where a
+ * window of that step's scale fits (`slack` px spare for scroll rounding). Picks the side with
+ * room, smaller when neither has enough, 0 when there's none.
+ */
+export function travelBow(
+  d0: { x: number; y: number },
+  d1: { x: number; y: number },
+  v0: { x: number; y: number },
+  v1: { x: number; y: number },
+  s0: number,
+  s1: number,
+  viewport: Size,
+  bend = 0.08,
+  maxPx = 48,
+  slack = 1,
+) {
+  const dx = d1.x - d0.x;
+  const dy = d1.y - d0.y;
+  const len = Math.hypot(dx, dy);
+  if (len < 1) return 0;
+  const nx = -dy / len;
+  const ny = dx / len;
+  // Each coordinate is linear in the bow for a given p: sample the path, keep the tightest bound.
+  const room = (sign: number) => {
+    let t = Infinity;
+    for (let k = 1; k < 32; k++) {
+      const p = k / 32;
+      const w = 4 * p * (1 - p) * sign;
+      const sc = s0 + (s1 - s0) * p;
+      for (const [a, b, n, size] of [
+        [v0.x, v1.x, nx, viewport.width],
+        [v0.y, v1.y, ny, viewport.height],
+      ] as const) {
+        const half = size / Math.max(sc, 1) / 2;
+        const lin = a + (b - a) * p;
+        const d = n * w;
+        if (d > 1e-9) t = Math.min(t, (size - half - slack - lin) / d);
+        else if (d < -1e-9) t = Math.min(t, (half + slack - lin) / d);
+      }
+    }
+    return Math.max(t, 0);
+  };
+  const want = Math.min(len * bend, maxPx);
+  const pref = dx >= 0 ? -1 : 1; // same side as the cursor's arc
+  const rp = room(pref);
+  const ro = room(-pref);
+  if (rp >= want) return pref * want;
+  if (ro >= want) return -pref * want;
+  return (rp >= ro ? pref * rp : -pref * ro) || 0;
+}
+
+/** Point at progress `p` (0 → 1) on the travel from `c0` to `c1`, bowed sideways by `bow` at mid-trip. */
+export function travelPoint(c0: { x: number; y: number }, c1: { x: number; y: number }, p: number, bow: number) {
+  const dx = c1.x - c0.x;
+  const dy = c1.y - c0.y;
+  const len = Math.hypot(dx, dy);
+  const off = len < 1 ? 0 : (bow * 4 * p * (1 - p)) / len;
+  return { x: c0.x + dx * p - dy * off, y: c0.y + dy * p + dx * off };
+}

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Fix: while zoomed, moving to another target is one eased, gently curved camera move (scroll + pan on one spring) instead of a scroll then a pan; `note`/`highlight` on a target outside the zoomed window pans to it instead of pointing off-screen.
+
 ## 0.2.0
 
 - `screenshot` step and `s.screenshot()` SDK API: PNGs at chosen moments, paths printed after the video path (#7).

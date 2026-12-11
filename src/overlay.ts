@@ -1,5 +1,5 @@
 import { cubicBezier } from './easing.ts';
-import { arcPoint, fitScale, placeCallout, windowError, windowFor, windowTransform, zoomPath } from './geometry.ts';
+import { arcPoint, fitScale, glideDuration, inWindow, placeCallout, splitTravel, travelBow, travelPoint, windowError, windowFor, windowTransform, zoomPath } from './geometry.ts';
 import { createKeepAlive } from './keepalive.ts';
 import { bounceToDampingRatio, createFollower, createSpring, overdampedFreqScale, resolvePhysics, type Follower } from './spring.ts';
 
@@ -33,10 +33,15 @@ export interface CueOverlayApi {
   clearNotes(): void;
   caption(text: string | null): void;
   zoomTo(el: Element, scale: number, ms: number): Promise<number>;
+  /**
+   * While zoomed: one eased camera move (page scroll + window pan + scale on one spring, along a
+   * gentle arc) that centres the element. `scale` 0 keeps the current scale. Returns the end scale.
+   */
+  travelTo(el: Element, scale: number, maxMs: number): Promise<number>;
   zoomOut(ms: number): Promise<void>;
   zoomed(): boolean;
-  /** Element fully inside the viewport at 1x (ignoring the camera). */
-  inView(el: Element): boolean;
+  /** Element fully inside the visible camera window (the viewport at 1x); `page` ignores the camera. */
+  inView(el: Element, page?: boolean): boolean;
   scrollIntoView(el: Element, ms: number): Promise<void>;
   scrollBy(dy: number, ms: number): Promise<void>;
   /** Resolves once enter/exit/fade animations are done (stills never catch a half-faded note). */
@@ -52,6 +57,11 @@ type Helpers = {
   zoomPath: typeof zoomPath;
   fitScale: typeof fitScale;
   arcPoint: typeof arcPoint;
+  inWindow: typeof inWindow;
+  splitTravel: typeof splitTravel;
+  travelBow: typeof travelBow;
+  travelPoint: typeof travelPoint;
+  glideDuration: typeof glideDuration;
   createFollower: typeof createFollower;
   cubicBezier: typeof cubicBezier;
   windowError: typeof windowError;
@@ -416,6 +426,7 @@ function installOverlay(h: Helpers, config: OverlayConfig) {
   // Zoom = one critically damped scale spring; the window follows the fixed-point path between
   // the start and end windows, so content moves radially with no clamp kinks (see zoomPath).
   // Pan (follow while zoomed) = a separate 2D spring at constant scale.
+  // Travel (zoomed, to another target) = one progress spring drives scroll, window and scale.
   type Cam = {
     body: HTMLElement;
     style: string | null;
@@ -424,13 +435,17 @@ function installOverlay(h: Helpers, config: OverlayConfig) {
     s: number;
     u: Pt;
     ms: number;
-    mode: 'rest' | 'zoom' | 'pan';
+    mode: 'rest' | 'zoom' | 'pan' | 'travel';
     zoomF: Follower | null;
     path: ((s: number) => Pt) | null;
     panF: Follower | null;
+    trip: Trip | null;
+    maxScroll: Pt; // untransformed (a scaled body adds scrollable overflow)
     waiters: (() => void)[];
     z: { scale: number; tx: number; ty: number };
   };
+  /** Window centres in document coords, scales and page scroll at both ends. */
+  type Trip = { f: Follower; c0: Pt; c1: Pt; bow: number; s0: number; s1: number; sc0: Pt; sc1: Pt; d: number };
   let cam: Cam | null = null;
   const camOrigin = (c: Cam): Pt => ({ x: c.doc.x - scrollX, y: c.doc.y - scrollY });
   const applyCam = (c: Cam) => {
@@ -472,12 +487,27 @@ function installOverlay(h: Helpers, config: OverlayConfig) {
     } else if (c.mode === 'pan' && c.panF) {
       rest = c.panF.step(now);
       c.u = { x: c.panF.values[0]!, y: c.panF.values[1]! };
+    } else if (c.mode === 'travel' && c.trip) {
+      const t = c.trip;
+      rest = t.f.step(now);
+      // Snap the sub-pixel tail (as the zoom does): it would only add repaints.
+      if (!rest && (1 - t.f.values[0]!) * t.d < 0.5) {
+        t.f.jump(0, 1);
+        rest = true;
+      }
+      const p = rest ? 1 : t.f.values[0]!;
+      const lerp = (a: number, b: number) => a + (b - a) * p;
+      c.s = lerp(t.s0, t.s1);
+      const centre = h.travelPoint(t.c0, t.c1, p, t.bow);
+      scrollTo(Math.round(lerp(t.sc0.x, t.sc1.x)), Math.round(lerp(t.sc0.y, t.sc1.y)));
+      // Whole-pixel scroll (or clamped by the page): the window takes up the rest.
+      c.u = h.windowFor({ x: centre.x - scrollX, y: centre.y - scrollY }, vp(), c.s);
     }
     applyCam(c);
     if (c.mode !== 'rest') cameraFrame(now);
     // Debug/test hook: set `window.__cueTrace = []` to log camera frames.
     const tr = (window as unknown as { __cueTrace?: unknown[] }).__cueTrace;
-    if (tr) tr.push({ now, mode: c.mode, s: c.s, u: { ...c.u }, z: { ...c.z }, rest, cursor: [state.x, state.y] });
+    if (tr) tr.push({ now, mode: c.mode, s: c.s, u: { ...c.u }, z: { ...c.z }, rest, cursor: [state.x, state.y], scroll: [scrollX, scrollY] });
     if (!gliding && anchor && cur) {
       const o = camOrigin(c);
       state.x = o.x + c.z.tx + c.z.scale * (anchor.x - o.x);
@@ -486,6 +516,7 @@ function installOverlay(h: Helpers, config: OverlayConfig) {
     }
     if (rest) {
       c.mode = 'rest';
+      c.trip = null;
       for (const r of c.waiters.splice(0)) r();
     }
     return rest;
@@ -508,12 +539,14 @@ function installOverlay(h: Helpers, config: OverlayConfig) {
     body.style.transition = 'none';
     body.style.transform = 'none';
     const b = body.getBoundingClientRect();
+    const se = document.scrollingElement ?? document.documentElement;
+    const maxScroll = { x: se.scrollWidth - se.clientWidth, y: se.scrollHeight - se.clientHeight };
     body.style.transformOrigin = '0 0';
     // No will-change: let Chrome re-raster each frame so text stays crisp while scaling.
     cam = {
       body, style, fixed, doc: { x: b.left + scrollX, y: b.top + scrollY },
       // Initialised from the rendered state: identity (1x, window at 0,0), at rest.
-      s: 1, u: { x: 0, y: 0 }, ms, mode: 'rest', zoomF: null, path: null, panF: null,
+      s: 1, u: { x: 0, y: 0 }, ms, mode: 'rest', zoomF: null, path: null, panF: null, trip: null, maxScroll,
       waiters: [], z: { scale: 1, tx: 0, ty: 0 },
     };
     applyCam(cam);
@@ -535,12 +568,14 @@ function installOverlay(h: Helpers, config: OverlayConfig) {
     c.zoomF.setTarget([s1]);
     c.path = h.zoomPath(c.s, c.u, s1, u1);
     c.panF = null;
+    c.trip = null;
     c.mode = 'zoom';
     run(camTask);
   };
   const panCam = (c: Cam, u1: Pt, ms: number) => {
     if (c.mode !== 'pan' || !c.panF) c.panF = h.createFollower([c.u.x, c.u.y], { visualDuration: ms / 1000, bounce: 0, restDelta: 0.2, restSpeed: 2 });
     c.panF.setTarget([u1.x, u1.y]);
+    c.trip = null;
     c.mode = 'pan';
     run(camTask);
   };
@@ -567,6 +602,7 @@ function installOverlay(h: Helpers, config: OverlayConfig) {
     if (p.x > c.u.x + mx && p.x < c.u.x + visW - mx && p.y > c.u.y + my && p.y < c.u.y + visH - my) return null;
     c.mode = 'rest'; // the glide drives the window now
     c.panF = null;
+    c.trip = null;
     return { from: { ...c.u }, to: h.windowFor(p, v, c.s) };
   };
 
@@ -674,6 +710,37 @@ function installOverlay(h: Helpers, config: OverlayConfig) {
       await camSettled(c);
       return target;
     },
+    async travelTo(el, scale, maxMs) {
+      const c = cam;
+      if (!c) return api.zoomTo(el, scale || 1, maxMs);
+      const v = vp();
+      const r = untransformed(el);
+      const s1 = scale ? h.fitScale(r, v, scale) : c.s;
+      const sc0 = { x: scrollX, y: scrollY };
+      const centreOf = (s: number, u: Pt, sc: Pt) => ({ x: sc.x + u.x + v.width / s / 2, y: sc.y + u.y + v.height / s / 2 });
+      const c0 = centreOf(c.s, c.u, sc0);
+      const focus = { x: sc0.x + r.x + r.width / 2, y: sc0.y + r.y + r.height / 2 };
+      const end = h.splitTravel(focus, sc0, v, s1, c.maxScroll);
+      // Whole-pixel end scroll (the page rounds it): the window takes the fraction.
+      const sc1 = { x: Math.round(end.scroll.x), y: Math.round(end.scroll.y) };
+      const c1 = centreOf(s1, h.windowFor({ x: focus.x - sc1.x, y: focus.y - sc1.y }, v, s1), sc1);
+      // On-screen distance (px) decides the duration, like a cursor glide.
+      const d = Math.hypot(c1.x - c0.x, c1.y - c0.y) * Math.max(c.s, s1) + Math.abs(s1 - c.s) * Math.max(v.width, v.height) / 2;
+      const ms = h.glideDuration({ x: 0, y: 0 }, { x: d, y: 0 }, maxMs);
+      if (ms <= 0) return s1;
+      // Progress 0 → 1 on one critically damped spring: a single bell-shaped speed curve.
+      const tol = 0.25 / Math.max(d, 1);
+      const f = h.createFollower([0], { visualDuration: ms / 1000, bounce: 0, restDelta: tol, restSpeed: tol * 8 });
+      f.setTarget([1]);
+      const bow = h.travelBow(c0, c1, { x: c0.x - sc0.x, y: c0.y - sc0.y }, { x: c1.x - sc1.x, y: c1.y - sc1.y }, c.s, s1, v);
+      c.trip = { f, c0, c1, bow, s0: c.s, s1, sc0, sc1, d };
+      c.zoomF = null;
+      c.panF = null;
+      c.mode = 'travel';
+      run(camTask);
+      await camSettled(c);
+      return s1;
+    },
     async zoomOut(ms) {
       const c = cam;
       if (!c) return;
@@ -692,10 +759,10 @@ function installOverlay(h: Helpers, config: OverlayConfig) {
       persist();
     },
     zoomed: () => !!cam,
-    inView(el) {
+    inView(el, page) {
       const r = untransformed(el);
       const v = vp();
-      return r.x >= 0 && r.y >= 0 && r.x + r.width <= v.width && r.y + r.height <= v.height;
+      return cam && !page ? h.inWindow(r, cam.u, v, cam.s) : h.inWindow(r, { x: 0, y: 0 }, v, 1);
     },
     async scrollIntoView(el, ms) {
       // While zoomed, measure at 1x: if it's on the page's viewport the camera pans to it instead.
@@ -721,7 +788,7 @@ function installOverlay(h: Helpers, config: OverlayConfig) {
 
 /** Init script source: overlay + the pure helpers it needs. */
 export function overlayScript(config: OverlayConfig): string {
-  const helpers = { placeCallout, windowFor, windowTransform, zoomPath, fitScale, arcPoint, createFollower, cubicBezier, windowError, createKeepAlive };
+  const helpers = { placeCallout, windowFor, windowTransform, zoomPath, fitScale, arcPoint, inWindow, splitTravel, travelBow, travelPoint, glideDuration, createFollower, cubicBezier, windowError, createKeepAlive };
   // Dependencies of the helpers, declared by name in the same scope.
   const deps = { bounceToDampingRatio, overdampedFreqScale, resolvePhysics, createSpring };
   const decls = Object.entries({ ...deps, ...helpers })

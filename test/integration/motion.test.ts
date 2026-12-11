@@ -149,3 +149,63 @@ describe('capture keep-alive', () => {
     30_000,
   );
 });
+
+describe('zoomed camera travel (long page)', () => {
+  type Frame = { now: number; mode: string; s: number; u: { x: number; y: number }; scroll: [number, number]; rest: boolean };
+  /** Travels in the trace: window centre (document coords) per frame, plus the scale. */
+  const travels = (tr: Frame[]) => {
+    const out: Frame[][] = [];
+    let cur: Frame[] = [];
+    for (const f of tr) {
+      if (f.mode === 'travel' || (cur.length && f.rest)) cur.push(f);
+      if (f.rest && cur.length) (out.push(cur), (cur = []));
+    }
+    return out.map((sg) => sg.map((f) => ({ now: f.now, s: f.s, x: f.scroll[0] + f.u.x + 640 / f.s, y: f.scroll[1] + f.u.y + 400 / f.s })));
+  };
+
+  test(
+    'note below the zoomed window pans to it; highlight A → B is one eased, curved move',
+    async () => {
+      const fixtures = serveStatic(resolve(import.meta.dir, 'fixtures'));
+      const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+      await page.goto(new URL('long.html', fixtures.url).href);
+      const s = await Stage.attach(page, { cursor: false });
+      await page.evaluate(() => ((window as any).__cueTrace = []));
+      const inView = (sel: string) => page.locator(sel).evaluate((e) => (window as any).__cue.inView(e));
+
+      await s.zoom('#hero', { scale: 1.6, hold: 0 });
+      // On the page at 1x, outside the 1.6x window.
+      expect(await inView('#process')).toBe(false);
+      expect(await page.locator('#process').evaluate((e) => (window as any).__cue.inView(e, true))).toBe(true);
+      await s.note('#process', 'Process', { hold: 0 });
+      expect(await inView('#process')).toBe(true);
+      expect(await page.evaluate(() => (window as any).__cue.zoomed())).toBe(true); // kept the zoom
+      await s.highlight('#faq', { zoom: 1.6, hold: 0 });
+      await s.highlight('#contact', { zoom: 1.6, hold: 0 });
+      expect(await inView('#contact')).toBe(true);
+
+      const tr: Frame[] = await page.evaluate(() => (window as any).__cueTrace);
+      const moves = travels(tr);
+      expect(moves.length).toBe(3);
+      for (const [i, c] of moves.entries()) {
+        // Speed in screen px per 60Hz frame (frame time normalised: dropped frames aren't kinks).
+        const sp = c.slice(1).map((p, j) => (Math.hypot(p.x - c[j]!.x, p.y - c[j]!.y) * p.s * (1000 / 60)) / (p.now - c[j]!.now));
+        expectSmooth(sp, `travel ${i + 1}`);
+        const peak = Math.max(...sp);
+        expect(sp[0]!).toBeLessThan(peak * 0.25);
+        expect(sp.at(-1)!).toBeLessThan(peak * 0.05);
+        // Curved: the path leaves the straight chord.
+        const a = c[0]!;
+        const b = c.at(-1)!;
+        const len = Math.hypot(b.x - a.x, b.y - a.y);
+        const dev = Math.max(...c.map((p) => Math.abs((p.x - a.x) * (b.y - a.y) - (p.y - a.y) * (b.x - a.x)) / len));
+        expect(dev, `travel ${i + 1} off-chord`).toBeGreaterThan(20);
+      }
+      // A → B scrolled the page inside the same move (not a scroll then a pan).
+      expect(tr.filter((f) => f.mode === 'travel').some((f, i, all) => i > 0 && f.scroll[1] !== all[i - 1]!.scroll[1])).toBe(true);
+      await page.close();
+      fixtures.stop(true);
+    },
+    30_000,
+  );
+});
