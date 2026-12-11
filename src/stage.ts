@@ -288,13 +288,21 @@ export class Stage {
     ) as Promise<Awaited<ReturnType<Api[M]>>>;
   }
 
-  /** Wait until visible, scroll into view, zoom if asked. Returns the locator. */
-  private async prepare(target: Target, zoom: number | boolean | undefined) {
+  /**
+   * Wait until visible, scroll into view, zoom if asked. Returns the locator.
+   * `follow`: a cursor glide comes next and pans the zoomed camera itself.
+   */
+  private async prepare(target: Target, zoom: number | boolean | undefined, follow = false) {
     const loc = this.loc(target);
     await loc.waitFor({ state: 'visible' });
     const scale = zoomScale(zoom);
-    // Off-screen even at 1x: zoom out before scrolling (otherwise the camera just follows).
-    if (!scale && (await this.api('zoomed')) && !(await this.elApi(loc, 'inView'))) await this.zoomOut({}, true);
+    if (await this.api('zoomed')) {
+      // Zoomed: one eased camera move (scroll + pan on one spring), not a scroll then a pan.
+      if (scale || (!follow && !(await this.elApi(loc, 'inView')))) await this.elApi(loc, 'travelTo', scale ?? 0, this.pacing.move);
+      if (scale || !follow) return loc;
+      // Off-screen even at 1x: zoom out before scrolling (otherwise the camera just follows).
+      if (!(await this.elApi(loc, 'inView', true))) await this.zoomOut({}, true);
+    }
     await this.scrollTo(loc);
     if (scale) await this.elApi(loc, 'zoomTo', scale, this.pacing.zoom);
     return loc;
@@ -305,7 +313,7 @@ export class Stage {
    * and rides the zoom with it; then the optional note.
    */
   private async approach(target: Target, o: { zoom?: number | boolean; note?: string; placement?: string }) {
-    const loc = await this.prepare(target, undefined);
+    const loc = await this.prepare(target, undefined, true);
     const glide = async (maxMs: number) => {
       const box = await loc.boundingBox();
       if (!box) throw new Error(`element has no box: ${String(target)}`);
