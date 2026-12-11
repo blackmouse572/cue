@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Fix: while zoomed, moving to another target is one eased, gently curved camera move (scroll + pan on one spring) instead of a scroll then a pan; `note`/`highlight` on a target outside the zoomed window pans to it instead of pointing off-screen.
+- Fix: the caption bar is the top layer: `highlight` dim, notes, click effects and the cursor no longer cover or dim it (it was never scaled by zoom; now covered by a test).
 - Fix: video no longer freezes then jumps on the first motion after a still hold (dim fade, zoom start), worst on heavy pages: the frame pipe no longer waits for ffmpeg before acking Chrome's screencast frame.
 
 ## 0.2.0

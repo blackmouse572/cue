@@ -152,7 +152,8 @@ function installOverlay(h: Helpers, config: OverlayConfig) {
     .note[data-side=bottom]::after { top: -8px; left: calc(var(--arrow) - 6px); border-bottom: 0; border-right: 0; }
     .note[data-side=left]::after { right: -8px; top: calc(var(--arrow) - 6px); border-bottom: 0; border-left: 0; }
     .note[data-side=right]::after { left: -8px; top: calc(var(--arrow) - 6px); border-top: 0; border-right: 0; }
-    .caption { position: absolute; left: 50%; bottom: 28px; translate: -50% 0; max-width: min(80%, 960px);
+    /* Top layer: above dim, highlights, notes, click fx and cursor (all z-index auto). */
+    .caption { position: absolute; z-index: 1; left: 50%; bottom: 28px; translate: -50% 0; max-width: min(80%, 960px);
       padding: 12px 22px; border-radius: 12px; background: rgba(17,17,17,.86); color: #fff; text-align: center;
       font: 500 20px/1.4 Geist, "Open Sans", -apple-system, "Segoe UI", sans-serif; letter-spacing: .01em;
       box-shadow: 0 6px 20px rgba(0,0,0,.25); white-space: pre-line; }
