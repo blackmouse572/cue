@@ -101,6 +101,63 @@ describe('sdk', () => {
   );
 
   test(
+    'caption is the top layer: above dim, notes and cursor, never zoomed or dimmed',
+    async () => {
+      const server = serveStatic(site);
+      const browser = await chromium.launch();
+      try {
+        const page = await browser.newPage({ viewport: { width: 1000, height: 700 } });
+        await page.goto(server.url.href);
+        const s = await Stage.attach(page, { speed: 10 });
+        await s.caption('Caption stays on top');
+        await page.evaluate(() => Promise.all(document.querySelector('cue-overlay')!.shadowRoot!.querySelector('.caption')!.getAnimations().map((a) => a.finished)));
+        const box = () =>
+          page.evaluate(() => {
+            const r = document.querySelector('cue-overlay')!.shadowRoot!.querySelector('.caption')!.getBoundingClientRect();
+            return { x: r.x, y: r.y, width: r.width, height: r.height };
+          });
+        const before = await box();
+        // Brightest pixel in the caption: white text, ~130 if a dim covers it.
+        const peak = async () => {
+          const png = (await page.screenshot({ clip: await box() })).toString('base64');
+          return page.evaluate(async (b64) => {
+            const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+            const ctx = new OffscreenCanvas(img.width, img.height).getContext('2d')!;
+            ctx.drawImage(img, 0, 0);
+            const d = ctx.getImageData(0, 0, img.width, img.height).data;
+            let max = 0;
+            for (let i = 0; i < d.length; i += 4) max = Math.max(max, Math.min(d[i]!, d[i + 1]!, d[i + 2]!));
+            return max;
+          }, png);
+        };
+        expect(await peak()).toBeGreaterThan(200);
+
+        await s.highlight('[data-testid=save]', { dim: true, zoom: 1.6, note: 'Save' });
+        expect(await page.evaluate(() => document.body.style.transform)).toContain('scale(1.6)');
+        expect(await box()).toEqual(before);
+        expect(await peak()).toBeGreaterThan(200);
+
+        const order = await page.evaluate(() => {
+          const host = document.querySelector('cue-overlay') as HTMLElement;
+          const root = host.shadowRoot!;
+          const cap = root.querySelector('.caption')!;
+          const r = cap.getBoundingClientRect();
+          (window as any).__cue.moveTo(r.x + r.width / 2, r.y + r.height / 2, 0);
+          host.style.pointerEvents = 'auto'; // hit-test the overlay (pointer-events: none otherwise)
+          const hit = root.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+          host.style.pointerEvents = '';
+          return { inBody: document.body.contains(host), dims: root.querySelectorAll('.dim').length, onTop: !!hit && cap.contains(hit) };
+        });
+        expect(order).toEqual({ inBody: false, dims: 1, onTop: true });
+      } finally {
+        await browser.close();
+        server.stop(true);
+      }
+    },
+    60_000,
+  );
+
+  test(
     'cursor styles: macos switches to a hand over clickables, dot and custom render',
     async () => {
       const server = serveStatic(site);
