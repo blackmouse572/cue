@@ -54,4 +54,5 @@ Stills only (no video wanted)? `cue run <file>.yml --no-video`: same scenario, n
 - Zoom once into a working area (1.6-2x), act inside it; `zoomOut` before showing the whole page.
 - App state on load (cookie banner, flags, fixed `Date`, no animations): `initScript:` (runs before app scripts), not a visible reload.
 - Stable selectors: `[data-testid=…]`, `role=button[name="Save"]`, `input[name=…]`. Wait for state (`waitFor`), not long `pause`.
+- Selector traps: shadow-DOM / animated-number text never matches `text=` (target the container, `ul:has-text('…')`); `text=Undo` also matches prose (use `role=button[name="Undo"]`); `scroll: <px>` scrolls the page, not an app's inner panel (`scroll: <selector>`); slow async results need `waitFor` + a larger `timeout`.
 - Never put real credentials in scenario files or reports.
