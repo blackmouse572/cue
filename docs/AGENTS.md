@@ -23,6 +23,11 @@ Stills only? `cue run <file>.yml --no-video` (no recording, faster pacing, PNGs 
 - Use `note` on the step that matters (the click that changes things, the value that proves it). Use `highlight` + `note` for the *result*; `zoom` when the element is small (< ~200 px).
 - Prefer stable selectors: `[data-testid=…]`, `role=button[name="Save"]`, `input[name=…]`. Avoid nth-child/CSS-module class names.
 - Wait for app state, not time: `waitFor: ".toast"` instead of long `pause`.
+- Selector traps:
+  - Text inside a shadow root or an animated-number widget (e.g. NumberFlow) never matches `text=`: target the container instead (`ul:has-text('Coffee')`, `div.card:has-text('Total')`).
+  - `text=Undo` also matches a sentence that contains "Undo": use `role=button[name="Undo"]` or `button:has-text('Undo') >> nth=0`.
+  - `scroll: <pixels>` scrolls the page; an app that scrolls inside a panel needs `scroll: <selector>` for an element below the fold (one already in view doesn't move).
+  - Async results (a chat reply, a queued job): `waitFor:` text that only the result shows, with `timeout:` above the default when it can be slow.
 - Screenshots: add `- screenshot: <name>` right after the step that shows the proof (it keeps notes/highlights on screen). `overlays: false` for the clean app, `selector:` for one element, `fullPage: true` for the whole page. Don't extract frames from the video with ffmpeg.
 - Outputs go to `videos/<name>.webm` and `videos/<name>-<shot>.png` (gitignored; `--shots-dir` to change). Use `--mp4` when the target (Jira, Slack, GitHub) needs mp4. Don't commit videos.
 - Auth: use `login:` (steps run before recording, not shown) or `storageState:`. Never put real credentials in committed files — read them from a local, gitignored state file.
