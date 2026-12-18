@@ -7,3 +7,6 @@ videos/
 dist/
 !docs/videos/
 !docs/videos/*.mp4
+
+# bench: run artifacts (videos, transcripts, work dirs)
+bench/.runs/

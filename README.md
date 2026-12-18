@@ -36,6 +36,27 @@ npx skills add blackmouse572/cue -g -a claude-code -y   # global, one agent, no 
 
 The skill expects the `cue` CLI on `PATH` (see Install above); agents also read [docs/AGENTS.md](docs/AGENTS.md).
 
+## Agent cost
+
+What does it cost a coding agent to turn "make me a demo video of this flow, with captions, zooms and the result highlighted" into a video file, with cue vs. without it (Playwright + ffmpeg, any approach)? We ran a fresh `claude -p` in an empty folder for each run, with the same brief for both arms: 3 tasks × 2 arms × 3 reps. Model `claude-sonnet-5-5`, Claude Code 2.1.309, 2026-12-11. Medians:
+
+| Task | Arm | Success | Tokens in (incl. cache) | Tokens out | USD | Turns | Minutes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| T1 short (5 steps) | with cue | 3/3 | 131k | 1k | $0.08 | 6 | 0.5 |
+| | without cue | 3/3 | 94k | 2k | $0.06 | 6 | 0.6 |
+| T2 long (12 steps, 2 pages, 2 zooms) | with cue | 3/3 | 137k | 2k | $0.09 | 6 | 1.0 |
+| | without cue | 3/3 | 233k | 6k | $0.14 | 12 | 2.8 |
+| T3 retake of T1 (1 caption + 1 highlight) | with cue | 3/3 | 77k | 727 | $0.05 | 5 | 0.6 |
+| | without cue | 3/3 | 217k | 3k | $0.10 | 14 | 0.9 |
+
+Without cue ÷ with cue: **T1 0.7× USD** (cue costs a bit more: reading the skill outweighs the tiny script), **T2 1.5× USD, 2× turns, 2.8× minutes**, **T3 2× USD, 2.8× turns**. The whole benchmark cost $1.69.
+
+What this does and doesn't show:
+
+- **Both arms passed every run.** A current model can script Playwright + ffmpeg for a flow this size on its own. cue's advantage grows with the length of the flow and on retakes: editing a YAML file is cheap, while reworking a recording script isn't.
+- **The videos aren't equivalent.** With cue they get a moving cursor, spring zoom and a dimmed highlight with a callout. Without cue, every run had no visible cursor, and highlights were CSS outlines or fills. In one retake the agent rewrote its script and moved the captions into the header bar. The pass check is OCR of the captions and the result text, so it doesn't score these differences. We reviewed them by hand from contact sheets.
+- The sample is small: one model, a toy 3-page app and 3 reps per cell. Method, the pass check, caveats and how to rerun are in [bench/README.md](bench/README.md). Raw per-run numbers are in [bench/results/](bench/results/).
+
 ## CLI
 
 ```sh
