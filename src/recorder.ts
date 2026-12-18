@@ -177,7 +177,7 @@ const HQ_ARGS = ['-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2', '-c:v', 'libx264', 
 // Close to Playwright's own screencast encoding (VP9, realtime).
 const WEBM_ARGS = ['-c:v', 'libvpx-vp9', '-crf', '8', '-b:v', '0', '-deadline', 'realtime', '-cpu-used', '8', '-row-mt', '1'];
 
-/** Stops capture; `freeze` holds the last frame while `fn` runs (screenshots never show up in the video). */
+/** Stops capture; `freeze` runs `fn` (a screenshot) outside video time: nothing captured meanwhile shows up in the video. */
 export interface CaptureControl {
   stop(): Promise<void>;
   freeze?: <T>(fn: () => Promise<T>) => Promise<T>;
@@ -186,6 +186,16 @@ export interface CaptureControl {
 /** Wait until frames rendered before now have reached the pipe. */
 const drainFrames = (page: Page) =>
   page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 60))))).catch(() => {});
+
+/** Pauses and resumes CSS/Web Animations on the page through CDP; a no-op where CDP is unavailable. */
+async function pausableAnimations(page: Page) {
+  const cdp = await Promise.resolve()
+    .then(() => page.context().newCDPSession(page))
+    .then(async (s) => (await s.send('Animation.enable'), s))
+    .catch(() => null);
+  const rate = (playbackRate: number) => cdp?.send('Animation.setPlaybackRate', { playbackRate }).catch(() => {});
+  return { pause: () => rate(0), resume: () => rate(1) };
+}
 
 /** JPEG screencast frames piped into ffmpeg at a constant frame rate (hq: H.264 .mp4, else VP9 .webm). */
 export async function startFramePipe(page: Page, bin: string, outFile: string, size: Viewport, fps: number, hq: boolean) {
@@ -232,19 +242,31 @@ export async function startFramePipe(page: Page, bin: string, outFile: string, s
     size,
     quality: hq ? 95 : 90,
     onFrame: ({ data }) => {
+      if (frozen) return;
       const now = performance.now();
       if (!last) t0 = now;
       fillTo(now);
-      if (!frozen) last = data;
+      last = data;
     },
   });
+  // A screenshot takes from tens of ms to seconds on a heavy page. Holding the last frame for that
+  // long showed as a freeze, then a jump. Instead the shot takes no video time: the clock skips
+  // the frozen span, and page animations pause so the video resumes where it left off.
+  const animations = await pausableAnimations(page);
+  let frozenAt = 0;
   const freeze = async <T>(fn: () => Promise<T>) => {
-    frozen++;
+    if (!frozen++) {
+      frozenAt = performance.now();
+      await animations.pause();
+    }
     try {
       return await fn();
     } finally {
       await drainFrames(page);
-      frozen--;
+      if (!--frozen) {
+        await animations.resume();
+        if (last) t0 += performance.now() - frozenAt;
+      }
     }
   };
   const stop = async () => {

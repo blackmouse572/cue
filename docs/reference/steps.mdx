@@ -64,7 +64,7 @@ Aliases: `callout` → `note`, `wait` → `pause`, `navigate` → `goto`.
 - Unlike other steps, a screenshot does not clear the notes/highlights of the previous step: shoot right after a `note`/`highlight` to capture it.
 - Overlays are captured once their enter/exit animations finish. `overlays: false` hides cursor, notes, highlights and caption, not the zoom.
 - `selector` and `fullPage` are exclusive. A selector crop is the element's on-screen box (zoom included).
-- While recording, the video holds its last frame for the instant the shot takes, so clean and full-page shots never flash in the video.
+- While recording, the shot takes no video time: page animations pause, nothing captured meanwhile reaches the video (clean and full-page shots never flash), and the video continues from the same frame. Content that changes on its own during the shot (a streamed reply, a timer) still moves on.
 - On a failing step the shots taken so far are kept, plus `<scenario>-failed.png` of the failing moment.
 
 ## Examples

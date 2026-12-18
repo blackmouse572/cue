@@ -41,6 +41,6 @@ cue run PROJ-123-long-name-wrap.yml
 cue run PROJ-123-long-name-wrap.yml --no-video --shots-dir shots   # PNGs only, in ./shots
 ```
 
-- Taking shots never shows in the video: it holds its last frame while the page is captured.
+- Taking shots never shows in the video and takes no video time: page animations pause while the page is captured, and the video continues from the same frame.
 - When a step fails (exit `1`), the shots taken so far are kept and `<name>-failed.png` shows the failing moment. The paths are on stderr (`  screenshot: …`): attach the failure shot to a bug report.
 - Names must be unique per scenario; `failed` is reserved.
