@@ -145,7 +145,7 @@ Each list item has exactly one step key (its value is the main argument) plus op
 
 ### Screenshots
 
-`- screenshot: <name>` saves `<screenshots.dir>/<scenario>-<name>.png` (default dir: next to the video). It keeps the previous step's notes/highlights on screen, so put it right after the result you want to show. `overlays: false` hides cursor, notes, highlights and caption (clean app UI), `selector` crops to one element, `fullPage: true` takes the whole page. Taking a shot never shows in the video: the video holds its last frame for that instant. `video: false` (or `--no-video`) runs the same scenario without recording. Scenario field `screenshots: { dir, failure }` sets the directory and turns off the `<name>-failed.png` failure shot.
+`- screenshot: <name>` saves `<screenshots.dir>/<scenario>-<name>.png` (default dir: next to the video). It keeps the previous step's notes/highlights on screen, so put it right after the result you want to show. `overlays: false` hides cursor, notes, highlights and caption (clean app UI), `selector` crops to one element, `fullPage: true` takes the whole page. Taking a shot never shows in the video and takes no video time: page animations pause and the video continues from the same frame. `video: false` (or `--no-video`) runs the same scenario without recording. Scenario field `screenshots: { dir, failure }` sets the directory and turns off the `<name>-failed.png` failure shot.
 
 ### Cursor
 
