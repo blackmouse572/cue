@@ -9,7 +9,7 @@ Lightweight scripted demo / evidence video recorder. Write a short scenario, `cu
 | --- | --- | --- |
 | ![zoom](docs/img/zoom-callout.jpg) | ![follow](docs/img/camera-follow.jpg) | ![highlight](docs/img/highlight.jpg) |
 
-▶ Demo videos recorded with cue: [send flow](docs/videos/send.mp4) · [settings walkthrough](docs/videos/settings.mp4) (also on the [docs site](https://blackmouse572-cue.docs7.io)).
+▶ Demo videos recorded with cue: [chat scroll](docs/videos/thread-scroll.mp4) · [settings walkthrough](docs/videos/settings.mp4) (also on the [docs site](https://blackmouse572-cue.docs7.io)).
 
 ## Install
 
